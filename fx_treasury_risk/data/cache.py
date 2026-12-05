@@ -144,7 +144,9 @@ class SeriesCache:
         )
         # newline="\n": on Windows, text mode would turn every line ending into CRLF, and
         # DuckDB's multi-file CSV reader takes the line ending from the first file it reads
-        path.write_text(csv_text, encoding="utf-8", newline="\n")
+        tmp = path.with_suffix(".csv.tmp")
+        tmp.write_text(csv_text, encoding="utf-8", newline="\n")
+        tmp.replace(path)
         entry = CacheEntry(
             source=source,
             series_id=series_id,

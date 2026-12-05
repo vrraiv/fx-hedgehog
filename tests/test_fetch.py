@@ -87,3 +87,9 @@ def test_fred_redacts_api_key_in_errors() -> None:
     redacted = redact_api_key(msg)
     assert "SECRET123" not in redacted
     assert "api_key=REDACTED" in redacted
+
+
+def test_fetch_all_rejects_unknown_source(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    cache = SeriesCache(tmp_path)
+    with pytest.raises(ValueError, match="unknown source"):
+        fetch_mod.fetch_all(cache, sources=["bogus"])  # type: ignore[list-item]

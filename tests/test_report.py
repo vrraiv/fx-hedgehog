@@ -283,8 +283,13 @@ def test_stress_month_table_is_months_by_policy(tmp_path: Path) -> None:
 
 
 def test_fmt_negative_zero() -> None:
+    import numpy as np
+
     assert fmt(-0.0) == "0" and fmt(0.0) == "0" and fmt(-0.004) == "0"
     assert fmt(-0.0004) == "-0.0004" and fmt(-0.01) == "-0.01"
+    assert fmt(np.bool_(True)) == "yes" and fmt(np.bool_(False)) == "no"
+    assert fmt(np.float32(1.5)) == "1.5"
+    assert fmt(None) == "" and fmt(pd.NA) == ""
 
 
 def test_load_quality_reads_the_stored_checks() -> None:

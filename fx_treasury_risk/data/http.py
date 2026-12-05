@@ -42,8 +42,10 @@ def _request(
                 return resp
         except (requests.ConnectionError, requests.Timeout) as exc:
             last_exc = exc
-            log.warning("%s %s failed (%s), retrying", method, url, exc)
-        time.sleep(2**attempt)
+            if attempt < retries:
+                log.warning("%s %s failed (%s), retrying", method, url, exc)
+        if attempt < retries:
+            time.sleep(2**attempt)
     raise requests.ConnectionError(f"giving up on {url}") from last_exc
 
 

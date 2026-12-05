@@ -77,9 +77,10 @@ def run_flows(paths: config.Paths, cfg_path: Path = DEFAULT_PATH) -> FlowsResult
     out.parent.mkdir(parents=True, exist_ok=True)
     con = duckdb.connect()
     con.register("flows_df", flows)
+    out_sql = out.as_posix().replace("'", "''")
     con.execute(
         "COPY (SELECT * FROM flows_df ORDER BY date, entity, ccy, flow_type) "
-        f"TO '{out.as_posix()}' (FORMAT PARQUET)"
+        f"TO '{out_sql}' (FORMAT PARQUET)"
     )
     con.close()
 

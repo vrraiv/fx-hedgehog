@@ -19,7 +19,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
-from scipy import optimize, signal
+from scipy import optimize, signal, special
 
 # Starting point and fallback before any fit has converged: RiskMetrics-like dynamics,
 # kept just inside stationarity so the variance target stays meaningful.
@@ -50,9 +50,9 @@ def filter_variance(r: np.ndarray, alpha: float, beta: float, target_var: float)
 
 
 def _unpack(x: np.ndarray) -> tuple[float, float]:
-    persistence = MAX_PERSISTENCE / (1 + np.exp(-x[0]))
-    share = 1 / (1 + np.exp(-x[1]))
-    return float(persistence * share), float(persistence * (1 - share))
+    persistence = MAX_PERSISTENCE * float(special.expit(x[0]))
+    share = float(special.expit(x[1]))
+    return persistence * share, persistence * (1 - share)
 
 
 def _pack(alpha: float, beta: float) -> np.ndarray:

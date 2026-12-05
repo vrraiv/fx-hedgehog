@@ -269,7 +269,8 @@ def headline_answer(d: ReportData) -> str:
     if full:
         parts.append(f"hedge {', '.join(full)} in full")
     if partial:
-        parts.append(", ".join(partial))
+        prefix = "" if full else "hedge "
+        parts.append(f"{prefix}{', '.join(partial)}")
     if none:
         parts.append(f"leave {', '.join(none)} unhedged")
     carry_clause = (
@@ -279,7 +280,7 @@ def headline_answer(d: ReportData) -> str:
     )
     return (
         f"**With a {d.hcfg.horizon_days}-day {d.hcfg.confidence:.0%} Expected Shortfall budget "
-        f"of USD {float(h['budget_usd']) / 1e6:.0f}m, {'; '.join(parts)}.** That programme "
+        f"of USD {fmt(float(h['budget_usd']) / 1e6)}m, {'; '.join(parts)}.** That programme "
         f"{carry_clause} against USD {spread / 1e6:.1f}m of bid-ask spread, and cuts the ES "
         f"of the forecast book from USD {_m(h['unhedged_es_usd'])}m to USD "
         f"{_m(h['residual_es_usd'])}m. Out of sample from {d.hcfg.oos_start.year} with a "
@@ -327,11 +328,16 @@ def _significance_text(d: ReportData) -> str:
     known, spot = _num(r["carry_spread_diff_usd"]), _num(r["spot_diff_usd"])
     lead = "lead over" if diff >= 0 else "shortfall against"
     verdict = "is not statistically distinguishable from zero" if p >= 0.05 else "is significant"
+    known_txt = (
+        f"collected USD {known / 1e6:.1f}m more carry net of spread"
+        if known >= 0
+        else f"collected USD {-known / 1e6:.1f}m less carry net of spread"
+    )
     spot_txt = f"lost USD {-spot / 1e6:.1f}m" if spot < 0 else f"gained USD {spot / 1e6:.1f}m"
     return (
         f" Its USD {abs(diff) / 1e6:.1f}m {lead} a full hedge {verdict} over "
-        f"{int(r['n_months'])} months (p = {p:.2f}): it collected USD {known / 1e6:.1f}m more "
-        f"carry net of spread, which is known when the forwards are dealt, and {spot_txt} "
+        f"{int(r['n_months'])} months (p = {p:.2f}): it {known_txt}, "
+        f"which is known when the forwards are dealt, and {spot_txt} "
         "on the currency risk it left open, which is not."
     )
 
@@ -340,7 +346,9 @@ def _stress_month_table(d: ReportData) -> pd.DataFrame:
     pm = d.policy_months.copy()
     pm["pnl_total"] = pm["pnl_total"] / 1e6
     tbl = pm.pivot_table(index="month", columns="policy", values="pnl_total", aggfunc="first")
-    cols = [p for p in POLICY_LABELS if p in tbl.columns]
+    cols = [p for p in POLICY_LABELS if p in tbl.columns] + [
+        p for p in tbl.columns if p not in POLICY_LABELS
+    ]
     tbl = tbl[cols].rename(columns=POLICY_LABELS)
     es = (
         pm[pm["policy"] == "optimizer"]
@@ -462,7 +470,9 @@ def _by_year_table(d: ReportData) -> pd.DataFrame:
     by = d.policy_by_year.copy()
     by["pnl"] = by["pnl_total_usd"] / 1e6
     tbl = by.pivot_table(index="year", columns="policy", values="pnl", aggfunc="first")
-    cols = [p for p in POLICY_LABELS if p in tbl.columns]
+    cols = [p for p in POLICY_LABELS if p in tbl.columns] + [
+        p for p in tbl.columns if p not in POLICY_LABELS
+    ]
     tbl = tbl[cols].rename(columns=POLICY_LABELS).round(1)
     breaches = (
         by[by["policy"] == "optimizer"]

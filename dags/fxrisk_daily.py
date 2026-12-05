@@ -70,11 +70,11 @@ with DAG(
         if stage == "fetch":
             # the only stage that touches the network: refresh and retry
             extra = {"retries": 3, "retry_delay": timedelta(minutes=5)}
-            command = f"cd {REPO} && uv run fxrisk fetch --refresh"
+            command = f'cd "{REPO}" && uv run fxrisk fetch --refresh'
         elif stage == "risk":
-            command = f"cd {REPO} && uv run fxrisk risk --mc-paths 20000"
+            command = f'cd "{REPO}" && uv run fxrisk risk --mc-paths 20000'
         else:
-            command = f"cd {REPO} && uv run fxrisk {stage}"
+            command = f'cd "{REPO}" && uv run fxrisk {stage}'
         tasks[stage] = BashOperator(
             task_id=stage,
             bash_command=command,

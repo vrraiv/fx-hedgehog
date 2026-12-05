@@ -24,7 +24,11 @@ CALIBRATION_START = "2012-01-01"
 def monthly_factors(cache: SeriesCache, profile: str) -> np.ndarray:
     """Twelve multiplicative factors (Jan..Dec), mean exactly one."""
     (nsa_src, nsa_id), (sa_src, sa_id) = RETAIL_SERIES[profile]
-    ratio = (cache.read(nsa_src, nsa_id) / cache.read(sa_src, sa_id)).dropna()
+    ratio = (
+        (cache.read(nsa_src, nsa_id) / cache.read(sa_src, sa_id))
+        .replace([np.inf, -np.inf], np.nan)
+        .dropna()
+    )
     ratio = ratio[ratio.index >= pd.Timestamp(CALIBRATION_START)]
     if len(ratio) < 36:
         raise ValueError(

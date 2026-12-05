@@ -81,6 +81,15 @@ def fetch(
     """Download every registered series into data/cache (cache-first; see --refresh)."""
     paths = config.Paths.from_env()
     cache = SeriesCache(paths.cache_dir)
+    if source:
+        from fx_treasury_risk.data.fetch import FETCHERS
+
+        bad_src = sorted(set(source) - set(FETCHERS))
+        if bad_src:
+            raise typer.BadParameter(
+                f"unknown source(s): {', '.join(bad_src)} (choose from {', '.join(FETCHERS)})",
+                param_hint="--source",
+            )
     sources: Sequence[Source] | None = [s for s in source] if source else None  # type: ignore[misc]
     outcomes = fetch_all(cache, refresh=refresh, sources=sources)
 

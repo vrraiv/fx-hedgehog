@@ -71,7 +71,7 @@ def build_database(paths: config.Paths) -> duckdb.DuckDBPyConnection:
     written by later stages (flows, exposure, risk) untouched. Returns an open connection.
     """
     con = connect(paths)
-    cache_glob = (paths.cache_dir / "*" / "*.csv").as_posix()
+    cache_glob = (paths.cache_dir / "*" / "*.csv").as_posix().replace("'", "''")
     execute_file(con, "010_raw_observations", cache_glob=cache_glob)
     check_raw_counts(con, SeriesCache(paths.cache_dir))
     con.register("catalog_df", catalog_frame())

@@ -39,7 +39,7 @@ def build_exposure(
             log.info("fx_usd_master missing; rebuilding the data layer first")
             con.close()
             con = db.build_database(paths)
-        db.execute_file(con, "060_flows", flows_path=flows_file.as_posix())
+        db.execute_file(con, "060_flows", flows_path=flows_file.as_posix().replace("'", "''"))
         unmapped = con.execute("SELECT flow_type FROM unmapped_flow_types").fetchall()
         if unmapped:
             raise ValueError(

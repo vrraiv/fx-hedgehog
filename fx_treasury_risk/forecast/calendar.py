@@ -103,7 +103,8 @@ def future_dates(last: pd.Timestamp, n: int, calendar: pd.DatetimeIndex) -> pd.D
     known = calendar[calendar > last]
     if len(known) >= n:
         return pd.DatetimeIndex(known[:n])
-    extra = pd.bdate_range(calendar[-1] + pd.Timedelta(days=1), periods=n - len(known))
+    anchor = max(last, calendar[-1]) if len(calendar) else last
+    extra = pd.bdate_range(anchor + pd.Timedelta(days=1), periods=n - len(known))
     return pd.DatetimeIndex(known.append(extra))
 
 

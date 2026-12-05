@@ -109,3 +109,9 @@ def test_forecast_edge_cases_guarded() -> None:
     # constant series on short window without all day types still forecasts cleanly
     f = models.calendar_ar1(y, cal, horizon=5, window=10)
     assert np.isfinite(f.quantiles).all()
+    # future_dates past calendar[-1] must start after last, never before it
+    from fx_treasury_risk.forecast.calendar import future_dates
+
+    past_end = pd.Timestamp("2020-02-10")
+    fd = future_dates(past_end, 5, cal)
+    assert (fd > past_end).all() and len(fd) == 5

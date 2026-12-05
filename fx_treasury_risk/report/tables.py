@@ -7,6 +7,7 @@ from collections.abc import Mapping
 from datetime import date, datetime
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 from fx_treasury_risk.report.labels import readable as _readable
@@ -14,14 +15,17 @@ from fx_treasury_risk.report.labels import readable as _readable
 
 def fmt(v: object) -> str:
     """Compact scalar formatting for markdown cells."""
-    if isinstance(v, bool):
-        return "yes" if v else "no"
-    if isinstance(v, float):
-        if math.isnan(v):
+    if v is None or v is pd.NA:
+        return ""
+    if isinstance(v, bool | np.bool_):
+        return "yes" if bool(v) else "no"
+    if isinstance(v, float | np.floating):
+        fv = float(v)
+        if math.isnan(fv):
             return ""
-        if v != 0 and abs(v) < 1e-3:
-            return f"{v:.3g}"
-        text = f"{v:,.2f}".rstrip("0").rstrip(".")
+        if fv != 0 and abs(fv) < 1e-3:
+            return f"{fv:.3g}"
+        text = f"{fv:,.2f}".rstrip("0").rstrip(".")
         return "0" if text == "-0" else text  # -0.0 and -0.004 both print as 0
     if isinstance(v, pd.Timestamp | datetime | date):
         return pd.Timestamp(v).date().isoformat()
@@ -34,11 +38,12 @@ def fmt_fixed(v: object, decimals: int) -> str:
     ``-0.0`` prints as ``0.0``; integers and non-numbers fall back to :func:`fmt`, so a
     count in a fixed-decimal table still prints as a count.
     """
-    if not isinstance(v, float):
+    if not isinstance(v, float | np.floating):
         return fmt(v)
-    if math.isnan(v):
+    fv = float(v)
+    if math.isnan(fv):
         return ""
-    text = f"{v:,.{decimals}f}"
+    text = f"{fv:,.{decimals}f}"
     return text[1:] if text.startswith("-") and float(text.replace(",", "")) == 0 else text
 
 

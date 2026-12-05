@@ -68,6 +68,12 @@ def fetch_all(
     list[FetchOutcome]
         One outcome per spec, in registry order.
     """
+    if sources is not None:
+        unknown = sorted(set(sources) - set(FETCHERS))
+        if unknown:
+            raise ValueError(
+                f"unknown source(s): {', '.join(unknown)}; valid sources: {', '.join(FETCHERS)}"
+            )
     wanted = [s for s in specs if sources is None or s.source in sources]
     outcomes: dict[str, FetchOutcome] = {}
     for source, fetcher in FETCHERS.items():
