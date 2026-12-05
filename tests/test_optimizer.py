@@ -149,3 +149,11 @@ def test_no_random_feasible_point_beats_the_solution(seed: int) -> None:
     assert len(feasible) > 50
     tol = 1e-6 * float(np.abs(expo).sum())
     assert min(total(h) for h in feasible) >= best - tol
+
+
+def test_h_prev_none_incurs_no_turnover_penalty() -> None:
+    p = _problem([1e6, 1e6], [0.005, 0.02], budget=1e4, spread=1.0)
+    s_with = opt.optimize_hedge(p, h_prev=None, turnover_penalty_bp=10.0)
+    s_zero = opt.optimize_hedge(p, h_prev=None, turnover_penalty_bp=0.0)
+    assert s_with.turnover_cost_usd == 0.0
+    np.testing.assert_allclose(s_with.ratios.to_numpy(), s_zero.ratios.to_numpy(), atol=1e-6)

@@ -42,14 +42,20 @@ def ewma_cov(r: pd.DataFrame, lam: float = 0.94) -> pd.DataFrame:
 
 
 def ewma_cov_path(r: pd.DataFrame, lam: float = 0.94) -> np.ndarray:
-    """EWMA covariance *after* each row: array of shape (n, k, k) (used by backtests)."""
-    x = _clean(r, None).to_numpy()
+    """EWMA covariance *after* each row: array of shape (n, k, k) (used by backtests).
+
+    Rows before the initial ``min(60, n)`` warmup window are ``NaN`` (no look-ahead);
+    the input must already have NaN rows dropped so output indices align with ``r``.
+    """
+    if r.isna().any().any():
+        raise ValueError("ewma_cov_path requires returns without NaN values")
+    x = r.to_numpy(dtype=float)
     n, k = x.shape
     n0 = min(60, n)
-    out = np.empty((n, k, k))
+    out = np.full((n, k, k), np.nan)
     s = np.cov(x[:n0], rowvar=False, ddof=1)
-    out[: n0 - 1] = s
-    for t in range(n0 - 1, n):
+    out[n0 - 1] = s
+    for t in range(n0, n):
         s = lam * s + (1 - lam) * np.outer(x[t], x[t])
         out[t] = s
     return out

@@ -247,7 +247,7 @@ The optimizer's worst of the four was 2020-03 at USD -5.0m against an ex-ante ES
 * **Forwards only.** No options, no cross-currency basis, no NDF basis for BRL and INR; one-way spreads are stylized round numbers from `config/hedge.yaml` (hedging primer, section 5; backlog B3, B4, B18).
 * **Forwards are priced off central-bank policy rates**, the ECB deposit rate for the euro area, so carry ignores rate changes expected within the month; one- and three-month OIS rates would be better but are not freely available. The SGD rate is a flagged USD proxy, so SGD carry is zero by construction (ADR-0015, backlog B1, B2).
 * **Coverage is tested at one day.** The 21-day ES is a scaled one-day model; the overlapping-window tests at longer horizons have too little power to be decisive (ADR-0010, backlog B11).
-* **One risk model inside the optimizer, and it does not pass every test.** The Student-t EWMA model was chosen on the coverage backtest over the same 2015-2026 period the policy is evaluated on, and on the current book its exceptions cluster. The engine reports every model so the choice can be revisited.
+* **One risk model inside the optimizer.** The Student-t, EWMA 0.94 model was selected pre-OOS on 2012-2014 via FZ0 loss but fails the 2015-2026 backtest on clustered exceptions. The engine reports every model so the choice can be revisited.
 * **Fixing-time mismatches** between sources (noon New York, 14:15 CET, Bank of Canada daily average) are reconciled within tolerance, not modelled (ADR-0005).
 * **Weekday calendar, no holidays**, for settlement and payouts (backlog B9).
 

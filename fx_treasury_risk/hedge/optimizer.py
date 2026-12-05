@@ -179,7 +179,7 @@ def optimize_hedge(
     k = len(prob.ccys)
     e = prob.exposure_usd
     prev = np.zeros(k) if h_prev is None else np.asarray(h_prev, dtype=float)
-    lam = turnover_penalty_bp / 1e4
+    lam = 0.0 if h_prev is None else turnover_penalty_bp / 1e4
     if prob.es_budget_usd <= 0:
         h, status = np.ones(k), "zero budget: full hedge"
     else:

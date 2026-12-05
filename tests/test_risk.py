@@ -85,7 +85,16 @@ def test_ewma_cov_and_ledoit_wolf_sanity() -> None:
     assert np.trace(lw.to_numpy()) == pytest.approx(np.trace(s.to_numpy()), rel=1e-2)
     path = cv.ewma_cov_path(r, 0.94)
     assert path.shape == (len(r), 3, 3)
-    assert np.allclose(path[-1], e.to_numpy())
+    assert np.allclose(path[-1], e.to_numpy(), atol=1e-14)
+    assert np.isnan(path[:59]).all()
+    assert np.allclose(path[59], np.cov(r.iloc[:60].to_numpy(), rowvar=False, ddof=1))
+    # short series: confirms row n0-1 is not double-counted
+    short = r.iloc[:65]
+    assert np.allclose(cv.ewma_cov_path(short, 0.94)[-1], cv.ewma_cov(short, 0.94).to_numpy())
+    bad = short.copy()
+    bad.iloc[10, 0] = np.nan
+    with pytest.raises(ValueError, match="NaN"):
+        cv.ewma_cov_path(bad, 0.94)
 
 
 def test_monte_carlo_agrees_with_parametric_for_gaussian_like_data() -> None:

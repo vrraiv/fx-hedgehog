@@ -155,3 +155,34 @@ def test_full_hedge_of_a_constant_book_loses_only_the_spread() -> None:
     assert (monthly["pnl_spread"] < 0).all()
     unhedged = daily[daily["policy"] == "unhedged"].groupby("rebalance")["pnl_total"].sum()
     assert unhedged.abs().mean() > 20 * monthly["pnl_total"].abs().mean()
+
+
+def test_rebalance_skips_first_calendar_day_without_wraparound() -> None:
+    md = _market()
+    # start on cal[0] itself: must skip cal[0] instead of wrapping t_origin to -1
+    cfg = _config(oos_start=md.calendar[0].date(), policies=("unhedged",))
+    _, dec = policy.simulate_policies(md, cfg)
+    assert (dec["origin"] < dec["rebalance"]).all()
+    assert (dec["tenor_days"] > 0).all()
+
+
+def test_forecast_matches_holding_month_when_origin_day_dropped() -> None:
+    md = _market()
+    # drop the last trading day of May 2021 from the return calendar while keeping its forecast
+    may_end = pd.Timestamp("2021-05-31")
+    keep = md.calendar != may_end
+    dropped = replace(
+        md,
+        calendar=md.calendar[keep],
+        prices=md.prices[keep],
+        returns=md.returns[keep],
+        exposure_fcy=md.exposure_fcy[keep],
+    )
+    _, dec = policy.simulate_policies(dropped, _config(policies=("unhedged",)))
+    june = dec[dec["rebalance"].dt.to_period("M") == pd.Period("2021-06", freq="M")].iloc[0]
+    assert bool(june["used_forecast"]) is True
+    assert june["expo_EUR"] == pytest.approx(md.forecast_fcy.loc[may_end, "EUR"])
+    # empty forecast table records used_forecast=False
+    empty_fc = replace(md, forecast_fcy=md.forecast_fcy.iloc[0:0])
+    _, dec_fb = policy.simulate_policies(empty_fc, _config(policies=("unhedged",)))
+    assert not dec_fb["used_forecast"].any()

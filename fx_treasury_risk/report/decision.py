@@ -876,21 +876,56 @@ def _frontier_text(d: ReportData) -> str:
     fr = d.frontier.sort_values("budget_usd")
     full = fr.iloc[0]
     budget = float(d.hedge_headline["budget_usd"])
-    at_budget = fr.iloc[(fr["budget_usd"] - budget).abs().argmin()]
+    rec_cost = float(d.hedge_headline["carry_per_year_usd"]) + float(
+        d.hedge_headline["spread_per_year_usd"]
+    )
     # the frontier flattens where the budget stops binding
     slack = fr[fr["residual_es_usd"] < fr["budget_usd"] - 1e-6]
     flat_txt = ""
     if not slack.empty:
         flat_txt = (
-            f" Beyond a budget of about USD {float(slack['budget_usd'].iloc[0]) / 1e6:.0f}m the "
+            f" Beyond a budget of about USD {fmt(float(slack['budget_usd'].iloc[0]) / 1e6)}m the "
             "constraint stops binding and the policy is simply 'hedge every currency whose "
             "forward earns carry', which is the cheapest book regardless of risk."
         )
     return (
         f"A full hedge costs USD {float(full['annual_cost_usd']) / 1e6:.2f}m a year for zero "
-        f"residual ES, while at the USD {budget / 1e6:.0f}m budget the cost is USD "
-        f"{float(at_budget['annual_cost_usd']) / 1e6:.2f}m a year (negative = the programme "
-        f"earns carry).{flat_txt}"
+        f"residual ES, while the recommended programme at the USD {fmt(budget / 1e6)}m budget "
+        f"costs USD {rec_cost / 1e6:.2f}m a year (negative = the programme earns carry; the "
+        f"frontier curve is traced without turnover penalties).{flat_txt}"
+    )
+
+
+def _model_limitation_bullet(d: ReportData) -> str:
+    method = method_for_ewma(d.hcfg.risk_lam) or f"t_ewma (lambda {d.hcfg.risk_lam:g})"
+    name = VAR_METHOD_LABELS.get(method, method)
+    oos_span = f"{d.hcfg.oos_start.year}-{d.as_of.year}"
+    if not d.var_selection.empty and d.var_selection["selected"].astype(bool).any():
+        sel_txt = f"The {name} model was selected pre-OOS on 2012-2014 via FZ0 loss"
+    else:
+        sel_txt = f"The optimizer uses the {name} model"
+    v = d.var_backtest
+    at = v[(v["confidence"] - d.hcfg.confidence).abs() < 1e-9]
+    row = at[at["method"] == method]
+    if row.empty:
+        test_txt = f"and was not backtested over {oos_span}"
+    elif str(row.iloc[0]["verdict"]) == "PASS":
+        test_txt = f"and passes the {oos_span} coverage tests at {_pct(d.hcfg.confidence)}"
+    else:
+        r = row.iloc[0]
+        reasons = []
+        if _num(r["kupiec_p"]) < 0.05:
+            reasons.append("exception count")
+        if _num(r["christoffersen_p"]) < 0.05:
+            reasons.append("clustered exceptions")
+        if _num(r["z2_p"]) < 0.05:
+            reasons.append("tail severity")
+        why = ", ".join(reasons) if reasons else "coverage tests"
+        test_txt = f"but fails the {oos_span} backtest on {why}"
+    return (
+        "**One risk model inside the optimizer.** "
+        f"{sel_txt} {test_txt}. "
+        "The engine reports every model so the choice can be revisited."
     )
 
 
@@ -930,10 +965,7 @@ def _limitations(d: ReportData, cov95: float, opt: pd.Series, fh: pd.Series) -> 
         "**Coverage is tested at one day.** The 21-day ES is a scaled one-day model; the "
         "overlapping-window tests at longer horizons have too little power to be decisive "
         "(ADR-0010, backlog B11).",
-        "**One risk model inside the optimizer, and it does not pass every test.** The "
-        "Student-t EWMA model was chosen on the coverage backtest over the same 2015-2026 "
-        "period the policy is evaluated on, and on the current book its exceptions "
-        "cluster. The engine reports every model so the choice can be revisited.",
+        _model_limitation_bullet(d),
         "**Fixing-time mismatches** between sources (noon New York, 14:15 CET, Bank of "
         "Canada daily average) are reconciled within tolerance, not modelled (ADR-0005).",
         "**Weekday calendar, no holidays**, for settlement and payouts (backlog B9).",

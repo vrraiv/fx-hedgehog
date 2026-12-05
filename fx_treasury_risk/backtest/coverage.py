@@ -203,7 +203,7 @@ def simulate_z_pvalues(
     """One-sided p-values for Z1 and Z2 from simulated losses under H0.
 
     ``sampler`` has shape (n_sims, T): losses drawn from each day's predictive
-    distribution. The p-value is the share of simulations with Z at or below the
+    distribution. The p-value is the share of simulations with Z at or above the
     observed value (small = realised tail losses larger than the model allows).
     """
     exc = sampler > var[None, :]
@@ -212,7 +212,11 @@ def simulate_z_pvalues(
     with np.errstate(invalid="ignore", divide="ignore"):
         z1 = np.where(n_exc > 0, ratio.sum(axis=1) / np.maximum(n_exc, 1) - 1, np.nan)
         z2 = ratio.sum(axis=1) / (sampler.shape[1] * (1 - alpha)) - 1
-    p1 = float(np.nanmean(z1 >= z1_obs)) if not np.isnan(z1_obs) else float("nan")
+    if np.isnan(z1_obs):
+        p1 = float("nan")
+    else:
+        valid = ~np.isnan(z1)
+        p1 = float(np.mean(z1[valid] >= z1_obs)) if valid.any() else float("nan")
     p2 = float(np.mean(z2 >= z2_obs))
     return p1, p2
 

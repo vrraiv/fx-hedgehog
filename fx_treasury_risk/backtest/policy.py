@@ -161,13 +161,16 @@ def simulate_policies(md: MarketData, hcfg: HedgeConfig) -> tuple[pd.DataFrame, 
     k = len(ccys)
     cal = md.calendar
     rebal = rebalance_dates(cal, pd.Timestamp(hcfg.oos_start))
-    rebal = rebal[rebal < cal[-1]]
+    rebal = rebal[(rebal > cal[0]) & (rebal < cal[-1])]
     cov_path = cv.ewma_cov_path(pd.DataFrame(md.returns, index=cal, columns=ccys), hcfg.risk_lam)
     spreads = np.array(hcfg.spread_vector(ccys))
     dc_usd = md.day_count["USD"]
     prev_ratio = np.zeros(k)
     daily_frames: list[pd.DataFrame] = []
     decisions: list[dict[str, Any]] = []
+    fc_idx = pd.DatetimeIndex(md.forecast_fcy.index)
+    fc_months = fc_idx.to_period("M") + 1
+    fallback_months: list[str] = []
     for i, d in enumerate(rebal):
         t_start = md.pos(d)
         t_origin = t_start - 1
@@ -177,10 +180,19 @@ def simulate_policies(md: MarketData, hcfg: HedgeConfig) -> tuple[pd.DataFrame, 
         origin = cal[t_origin]
         tenor = int((cal[t_end - 1] - origin).days)
         spot = md.prices[t_origin]
-        if hcfg.exposure_input == "forecast" and origin in md.forecast_fcy.index:
-            expo_fcy = md.forecast_fcy.reindex(columns=ccys).loc[origin].to_numpy(dtype=float)
-        else:
+        used_forecast = False
+        if hcfg.exposure_input == "forecast" and not md.forecast_fcy.empty:
+            eligible = fc_idx[(fc_idx < d) & (fc_months == d.to_period("M"))]
+            if len(eligible) > 0:
+                fc_origin = eligible.max()
+                expo_fcy = (
+                    md.forecast_fcy.reindex(columns=ccys).loc[fc_origin].to_numpy(dtype=float)
+                )
+                used_forecast = True
+        if not used_forecast:
             expo_fcy = md.exposure_fcy[t_origin]
+            if hcfg.exposure_input == "forecast":
+                fallback_months.append(str(d.to_period("M")))
         expo_usd = expo_fcy * spot
         cov = cov_path[t_origin]
         hist = md.returns[max(0, t_origin - hcfg.risk_window + 1) : t_origin + 1]
@@ -245,6 +257,7 @@ def simulate_policies(md: MarketData, hcfg: HedgeConfig) -> tuple[pd.DataFrame, 
                     "carry_cost_usd": prob.carry_cost(h),
                     "spread_cost_usd": spread_cost,
                     "binding": binding,
+                    "used_forecast": used_forecast,
                     "nu": nu,
                     "tenor_days": tenor,
                     **{f"expo_{c}": float(expo_fcy[j]) for j, c in enumerate(ccys)},
@@ -253,6 +266,12 @@ def simulate_policies(md: MarketData, hcfg: HedgeConfig) -> tuple[pd.DataFrame, 
             )
         if i % 24 == 0:
             log.info("policy backtest: %s done", d.date())
+    if fallback_months:
+        log.warning(
+            "policy backtest: %d month(s) had no forecast, falling back to origin spot: %s",
+            len(fallback_months),
+            ", ".join(fallback_months),
+        )
     daily = pd.concat(daily_frames, ignore_index=True)
     dec = pd.DataFrame(decisions)
     return daily, dec

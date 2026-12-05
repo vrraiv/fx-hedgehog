@@ -41,18 +41,31 @@ class HedgeRun:
     exposure_source: str
 
 
-def _latest_forecast(con: duckdb.DuckDBPyConnection) -> tuple[pd.Series, pd.Period] | None:
-    """Holding-month average of the latest median forecasts, and the month it covers."""
+def _latest_forecast(
+    con: duckdb.DuckDBPyConnection, as_of: pd.Timestamp | None = None
+) -> tuple[pd.Series, pd.Period] | None:
+    """Holding-month average of the latest median forecasts (on or before ``as_of`` if given)."""
     try:
-        df = con.execute(
-            "SELECT origin, target_date, ccy, q500 FROM forecast_latest "
-            "WHERE model = 'calendar_ar1'"
-        ).df()
+        if as_of is None:
+            df = con.execute(
+                "SELECT origin, target_date, ccy, q500 FROM forecast_latest "
+                "WHERE model = 'calendar_ar1'"
+            ).df()
+        else:
+            df = con.execute(
+                "SELECT origin, target_date, ccy, q500 FROM forecast_results "
+                "WHERE model = 'calendar_ar1' AND origin = ("
+                "  SELECT max(origin) FROM forecast_results "
+                "  WHERE model = 'calendar_ar1' AND origin <= ?"
+                ")",
+                [as_of.date()],
+            ).df()
     except duckdb.Error:
         return None
     if df.empty:
         return None
     origin = pd.Timestamp(df["origin"].max())
+    df = df[pd.to_datetime(df["origin"]) == origin]
     wide = df.pivot(index="target_date", columns="ccy", values="q500")
     return holding_month_mean(wide, origin).astype(float), holding_month(origin)
 
@@ -62,6 +75,7 @@ def build_problem(
 ) -> tuple[opt.HedgeProblem, pd.DataFrame, pd.Series, str, pd.Timestamp]:
     """Assemble the optimizer input for ``as_of`` (default: last FX date)."""
     ccys = list(config.EXPOSURE_CCYS)
+    explicit_as_of = as_of is not None
     if as_of is None:
         as_of = pd.Timestamp(
             con.execute("SELECT max(obs_date) FROM exposure_group_fx").fetchall()[0][0]
@@ -71,11 +85,16 @@ def build_problem(
     cov = cv.ewma_cov(returns, hcfg.risk_lam).loc[ccys, ccys].to_numpy()
     fwd = forward_table_on(con, as_of, hcfg.forward_tenor_days, tuple(ccys))
     spot = fwd["spot"]
-    forecast = _latest_forecast(con)
+    forecast = _latest_forecast(con, as_of=as_of if explicit_as_of else None)
     if hcfg.exposure_input == "forecast" and forecast is not None:
         expo_fcy = forecast[0].reindex(ccys)
         source = f"calendar_ar1 median forecast, averaged over the trading days of {forecast[1]}"
     else:
+        if hcfg.exposure_input == "forecast":
+            log.warning(
+                "no calendar_ar1 forecast available for %s; falling back to actual exposure",
+                as_of.date(),
+            )
         ex = (
             con.execute(
                 "SELECT ccy, net_fcy FROM exposure_group_fx WHERE obs_date = ?", [as_of.date()]

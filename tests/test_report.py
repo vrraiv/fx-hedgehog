@@ -453,3 +453,50 @@ def test_readme_block_is_rendered_from_the_report_data(tmp_path: Path) -> None:
     assert readme.replace_block(new, block) == new  # idempotent
     with pytest.raises(ValueError, match="no results markers"):
         readme.replace_block("no markers here", block)
+
+
+def test_frontier_text_and_limitations_stay_consistent(tmp_path: Path) -> None:
+    d = _data(tmp_path)
+    # headline cost is (-2.13 + 0.47) = -1.66m, distinct from the frontier grid's -1.70m
+    ftxt = decision._frontier_text(d)
+    assert "costs USD -1.66m a year" in ftxt
+    assert "without turnover penalties" in ftxt
+    # limitations reflect actual PASS verdict and dynamic year span, not hardcoded clustering
+    d.var_selection = pd.DataFrame(
+        {
+            "method": ["t_ewma"],
+            "optimizer_compatible": [True],
+            "sel_n": [752],
+            "sel_fz0": [14.22],
+            "dm_p_vs_selected": [float("nan")],
+            "selected": [True],
+            "oos_fz0": [14.55],
+        }
+    )
+    lim = decision._model_limitation_bullet(d)
+    assert "pre-OOS on 2012-2014" in lim
+    assert "passes the 2015-2026 coverage tests" in lim
+    assert "cluster" not in lim
+    v = d.var_backtest.copy()
+    v.loc[v["method"] == "t_ewma", ["christoffersen_p", "verdict"]] = [0.001, "FAIL"]
+    d.var_backtest = v
+    lim_fail = decision._model_limitation_bullet(d)
+    assert "fails the 2015-2026 backtest on clustered exceptions" in lim_fail
+
+
+def test_latest_forecast_respects_as_of_and_multi_origin() -> None:
+    from fx_treasury_risk.hedge.pipeline import _latest_forecast
+
+    con = duckdb.connect()
+    con.execute(
+        "CREATE TABLE forecast_latest AS SELECT * FROM (VALUES "
+        "(DATE '2025-01-31', DATE '2025-02-03', 'EUR', 'calendar_ar1', 100.0),"
+        "(DATE '2025-02-28', DATE '2025-03-03', 'EUR', 'calendar_ar1', 200.0)) "
+        "t(origin, target_date, ccy, model, q500)"
+    )
+    con.execute("CREATE TABLE forecast_results AS SELECT * FROM forecast_latest")
+    latest = _latest_forecast(con)
+    assert latest is not None and latest[0]["EUR"] == pytest.approx(200.0)
+    hist = _latest_forecast(con, as_of=pd.Timestamp("2025-02-15"))
+    assert hist is not None and hist[0]["EUR"] == pytest.approx(100.0)
+    con.close()

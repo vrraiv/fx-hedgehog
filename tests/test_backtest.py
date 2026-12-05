@@ -133,3 +133,12 @@ def test_select_model_ignores_incompatible_and_flags_best() -> None:
     chosen = sel.loc[sel["selected"], "method"].tolist()
     assert chosen == ["a"]
     assert sel.set_index("method").loc["b", "dm_p_vs_selected"] < 0.01
+
+
+def test_simulate_z_pvalues_excludes_zero_exception_nans() -> None:
+    var = np.full(10, 1.0)
+    es = np.full(10, 2.0)
+    # 50 simulated paths have zero exceptions (z1 = NaN); 50 have losses of 3.0 (z1 = 0.5)
+    sampler = np.vstack([np.zeros((50, 10)), np.full((50, 10), 3.0)])
+    p1, _ = coverage.simulate_z_pvalues(sampler, var, es, alpha=0.95, z1_obs=0.4, z2_obs=0.0)
+    assert p1 == 1.0
