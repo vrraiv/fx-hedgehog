@@ -93,3 +93,19 @@ def test_monthly_origins_are_day_before_first_trading_day() -> None:
     assert o[0] == pd.Timestamp("2020-01-31")
     assert o[1] == pd.Timestamp("2020-02-28")
     assert all(cal[cal > d][0].month != d.month for d in o)
+
+
+def test_forecast_edge_cases_guarded() -> None:
+    import pytest
+
+    cal = pd.bdate_range("2020-01-06", periods=10)
+    y = pd.Series(100.0, index=cal)
+    with pytest.raises(ValueError, match="too short"):
+        models.seasonal_naive(y, cal, horizon=5)
+    y_neg = y.copy()
+    y_neg.iloc[0] = -1.0
+    with pytest.raises(ValueError, match="strictly positive"):
+        models.seasonal_naive(y_neg, cal, horizon=5)
+    # constant series on short window without all day types still forecasts cleanly
+    f = models.calendar_ar1(y, cal, horizon=5, window=10)
+    assert np.isfinite(f.quantiles).all()

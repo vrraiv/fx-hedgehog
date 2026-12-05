@@ -7,7 +7,13 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from fx_treasury_risk.forecast.calendar import day_type_codes, feature_matrix, future_dates
+from fx_treasury_risk.forecast.calendar import (
+    DAYS_FROM_MONTH_START_LEVELS,
+    DAYS_TO_MONTH_END_LEVELS,
+    day_type_codes,
+    feature_matrix,
+    future_dates,
+)
 
 QUANTILES: tuple[float, ...] = (0.025, 0.10, 0.25, 0.50, 0.75, 0.90, 0.975)
 SEASON_DAYS = 28  # seasonal naive: same weekday, four weeks earlier
@@ -60,12 +66,17 @@ def seasonal_naive(
     window, so it widens with ``k``.
     """
     yv = y.to_numpy(dtype=float)
+    if (yv <= 0).any():
+        raise ValueError("seasonal_naive needs strictly positive exposure (log error scale)")
     hist = pd.DatetimeIndex(y.index)
     n = len(yv)
     origin = pd.Timestamp(hist[-1])
     dates = future_dates(origin, horizon, calendar)
     ks = np.ceil((dates - origin).days.to_numpy() / SEASON_DAYS).astype(int)
-    points = yv[_lag_index(hist, dates, ks)]
+    lag_idx = _lag_index(hist, dates, ks)
+    if (lag_idx < 0).any():
+        raise ValueError("seasonal_naive history is too short to cover the requested horizon")
+    points = yv[lag_idx]
     start = max(0, n - window)
     errors = []
     for k in ks:
@@ -123,9 +134,11 @@ def fit_calendar_ar1(
     beta, *_ = np.linalg.lstsq(xv, ly, rcond=None)
     fitted = xv @ beta
     e = ly - fitted
-    phi = float(np.clip(np.corrcoef(e[:-1], e[1:])[0, 1], -0.99, 0.99))
+    with np.errstate(invalid="ignore", divide="ignore"):
+        r_ac = float(np.corrcoef(e[:-1], e[1:])[0, 1]) if len(e) > 1 else 0.0
+    phi = float(np.clip(r_ac, -0.99, 0.99)) if np.isfinite(r_ac) else 0.0
     eps = e[1:] - phi * e[:-1]
-    sigma = float(np.std(eps, ddof=1))
+    sigma = float(np.std(eps, ddof=1)) if len(eps) > 1 else 0.0
     codes = day_type_codes(x)
     scale = _type_scales(e, codes)
     return CalendarAR1Fit(
@@ -135,9 +148,13 @@ def fit_calendar_ar1(
 
 def _type_scales(resid: np.ndarray, codes: np.ndarray, min_obs: int = 30) -> np.ndarray:
     """Residual s.d. by day type, falling back to the pooled s.d. for thin types."""
-    pooled = float(np.std(resid, ddof=1))
-    out = np.full(codes.max() + 1, pooled)
-    for c in range(codes.max() + 1):
+    pooled = float(np.std(resid, ddof=1)) if len(resid) > 1 else 0.0
+    n_types = max(
+        int(codes.max()) + 1 if len(codes) else 1,
+        1 + len(DAYS_TO_MONTH_END_LEVELS) + len(DAYS_FROM_MONTH_START_LEVELS),
+    )
+    out = np.full(n_types, pooled)
+    for c in range(n_types):
         sel = resid[codes == c]
         if len(sel) >= min_obs:
             out[c] = float(np.std(sel, ddof=1))
@@ -164,7 +181,8 @@ def insample_horizon_errors(
             out.append(np.array([]))
             continue
         pred = fit.fitted[h:] + fit.phi**h * fit.resid[:-h]
-        err = (fit.log_y[h:] - pred) / scale[h:]
+        denom = np.where(scale[h:] > 0, scale[h:], 1.0)
+        err = (fit.log_y[h:] - pred) / denom
         if origin_type is not None:
             same = fit.day_type[:-h] == origin_type
             if same.sum() >= min_obs:

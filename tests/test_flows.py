@@ -201,3 +201,13 @@ def test_home_currency_merchants_are_paid_in_full_in_that_currency(cfg: FlowConf
     f = generate_pair(c, "EA", "EUR", FLAT, pd.date_range(c.start, c.end, freq="D"))
     assert "payout_converted" not in set(f["flow_type"])
     assert "payout_same" in set(f["flow_type"])
+
+
+def test_positive_payouts_carries_negative_balances_forward() -> None:
+    from fx_treasury_risk.flows.generator import _positive_payouts
+
+    # cumulative net due dips from 100 to 70 (refunds > settlements), then recovers to 120
+    cum = np.array([100.0, 70.0, 90.0, 120.0])
+    out = _positive_payouts(cum, np.array([0, 1, 2, 3]))
+    np.testing.assert_allclose(out, [100.0, 0.0, 0.0, 20.0])
+    assert out.sum() == pytest.approx(cum[-1])

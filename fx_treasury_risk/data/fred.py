@@ -15,6 +15,8 @@ Missing values are published as ``"."`` and are dropped.
 from __future__ import annotations
 
 import io
+import logging
+import re
 from collections.abc import Sequence
 from datetime import date
 from typing import Any
@@ -27,8 +29,16 @@ from fx_treasury_risk.data.base import FetchResult
 from fx_treasury_risk.data.cache import normalize_series
 from fx_treasury_risk.data.registry import SeriesSpec
 
+log = logging.getLogger(__name__)
+
 API_URL = "https://api.stlouisfed.org/fred/series/observations"
 CSV_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv"
+_API_KEY_RE = re.compile(r"(api_key=)[^&\s]+")
+
+
+def redact_api_key(text: str) -> str:
+    """Replace any ``api_key=...`` query parameter with ``api_key=REDACTED``."""
+    return _API_KEY_RE.sub(r"\1REDACTED", text)
 
 
 def parse_fredgraph_csv(text: str, series_id: str) -> pd.Series:
@@ -53,23 +63,30 @@ def fetch_many(specs: Sequence[SeriesSpec], start: date) -> dict[str, FetchResul
     out: dict[str, FetchResult] = {}
     for spec in specs:
         sid = spec.series_id
-        if key:
-            params = {
-                "series_id": sid,
-                "api_key": key,
-                "file_type": "json",
-                "observation_start": start.isoformat(),
-            }
-            resp = http.get(API_URL, params=params)
-            series = parse_api_json(resp.json(), sid)
-            url = f"{API_URL}?series_id={sid}&observation_start={start.isoformat()}"  # key redacted
-            note = "FRED JSON API"
-        else:
-            params = {"id": sid, "cosd": start.isoformat()}
-            resp = http.get(CSV_URL, params=params)
-            series = parse_fredgraph_csv(resp.text, sid)
-            url = f"{CSV_URL}?id={sid}&cosd={start.isoformat()}"
-            note = "FRED keyless CSV download"
+        try:
+            if key:
+                params = {
+                    "series_id": sid,
+                    "api_key": key,
+                    "file_type": "json",
+                    "observation_start": start.isoformat(),
+                }
+                resp = http.get(API_URL, params=params)
+                series = parse_api_json(resp.json(), sid)
+                # key redacted from manifest provenance URL
+                url = f"{API_URL}?series_id={sid}&observation_start={start.isoformat()}"
+                note = "FRED JSON API"
+            else:
+                params = {"id": sid, "cosd": start.isoformat()}
+                resp = http.get(CSV_URL, params=params)
+                series = parse_fredgraph_csv(resp.text, sid)
+                url = f"{CSV_URL}?id={sid}&cosd={start.isoformat()}"
+                note = "FRED keyless CSV download"
+        except http.OfflineError:
+            raise
+        except Exception as exc:
+            log.error("FRED fetch failed for %s: %s", sid, redact_api_key(str(exc)))
+            continue
         if not series.empty:
             out[sid] = FetchResult(series, url, note)
     return out

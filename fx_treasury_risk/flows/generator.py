@@ -112,10 +112,16 @@ def _month_end_business_positions(days: pd.DatetimeIndex) -> np.ndarray:
     return days.get_indexer(pd.DatetimeIndex(last.to_numpy()))
 
 
-def _window_sums(cum: np.ndarray, positions: np.ndarray) -> np.ndarray:
-    """Differences of a cumulative sum at ``positions``: sum over (prev position, position]."""
-    at = cum[positions]
-    return np.diff(np.concatenate([[0.0], at]))
+def _positive_payouts(cum: np.ndarray, positions: np.ndarray) -> np.ndarray:
+    """Non-negative payouts at ``positions``, carrying any negative balance forward."""
+    out = np.zeros(len(positions), dtype=float)
+    paid = 0.0
+    for i, pos in enumerate(positions):
+        avail = float(cum[pos]) - paid
+        if avail > 0.0:
+            out[i] = avail
+            paid += avail
+    return out
 
 
 def generate_pair(
@@ -162,15 +168,15 @@ def generate_pair(
     pay_pos = _payout_positions(days, cfg.payout_schedule_by_entity[entity])
     payout_same = np.zeros(n)
     payout_conv = np.zeros(n)
-    payout_same[pay_pos] = _window_sums(cum_same_prev, pay_pos)
-    payout_conv[pay_pos] = _window_sums(cum_conv_prev, pay_pos)
+    payout_same[pay_pos] = _positive_payouts(cum_same_prev, pay_pos)
+    payout_conv[pay_pos] = _positive_payouts(cum_conv_prev, pay_pos)
 
     # fee sweep: fees on the month's settlements, less fees returned on refunds, sold at
-    # month end (always non-negative because refunds are a fraction of authorizations)
+    # month end (any negative net-fee window is carried forward rather than dropped)
     fee_net = settlement * take - refund_paid * take
     sweep_pos = _month_end_business_positions(days)
     fee_sweep = np.zeros(n)
-    fee_sweep[sweep_pos] = np.maximum(_window_sums(np.cumsum(fee_net), sweep_pos), 0.0)
+    fee_sweep[sweep_pos] = _positive_payouts(np.cumsum(fee_net), sweep_pos)
 
     columns = {
         "auth": auth,

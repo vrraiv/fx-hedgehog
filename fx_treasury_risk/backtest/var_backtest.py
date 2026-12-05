@@ -114,8 +114,9 @@ def cov_paths(r: pd.DataFrame, keys: set[str], window: int = WINDOW) -> CovPaths
         ew = out.get("ewma_0.94")
         if ew is None:
             ew = cv.ewma_cov_path(r, 0.94)
-        sd = np.sqrt(np.einsum("tii->ti", ew))
-        corr = ew / sd[:, :, None] / sd[:, None, :]
+        sd = np.sqrt(np.maximum(np.einsum("tii->ti", ew), 0.0))
+        denom = sd[:, :, None] * sd[:, None, :]
+        corr = np.divide(ew, denom, out=np.zeros_like(ew), where=denom > 0)
         gp = garch.garch_vol_path(r.to_numpy(), window=window, min_obs=MIN_WINDOW)
         out["garch"] = corr * gp.vol[:, :, None] * gp.vol[:, None, :]
         fits, failed = gp.n_fits, gp.n_failed
@@ -188,7 +189,8 @@ def forecast_series(
         elif method.startswith("t_"):
             if j % 21 == 0:  # refit the tail index monthly
                 port = -(hist @ w_prev)
-                nu = fit_student_df(port / port.std(ddof=1))
+                sd = float(port.std(ddof=1))
+                nu = fit_student_df(port / sd) if sd > 0 else 5.0
             q = stats.t.ppf(alpha, nu)
             scale = sigma * np.sqrt((nu - 2) / nu)
             var[j] = scale * q

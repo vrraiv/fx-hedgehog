@@ -118,3 +118,22 @@ def test_outliers_are_checked_against_the_other_sources(
     assert ev.loc[("EUR", "2017-01-20"), "confirmed_by"] == "2 of 2"
     assert ev.loc[("JPY", "2017-01-24"), "confirmed_by"] == "0 of 2"
     assert "by none" in out.summary
+
+
+def test_check_rates_range_fails_when_empty() -> None:
+    import duckdb
+
+    from fx_treasury_risk.data.quality import check_rates_range
+
+    con = duckdb.connect()
+    con.execute(
+        "CREATE TABLE raw_observations "
+        "(source VARCHAR, series_id VARCHAR, obs_date DATE, value DOUBLE)"
+    )
+    con.execute(
+        "CREATE TABLE series_catalog "
+        "(source VARCHAR, series_id VARCHAR, category VARCHAR, ccy VARCHAR)"
+    )
+    res = check_rates_range(con)
+    assert res.status == "FAIL"
+    con.close()

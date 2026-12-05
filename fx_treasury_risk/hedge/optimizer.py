@@ -26,11 +26,14 @@ there are twenty variables and one constraint.
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 
 import numpy as np
 import pandas as pd
 from scipy import optimize, stats
+
+log = logging.getLogger(__name__)
 
 
 def es_multiplier(nu: float, alpha: float) -> float:
@@ -138,6 +141,8 @@ def _solve(
         g = 2.0 * e * (cov @ (e * (1 - ratios(x))))  # d slack / d h
         return np.concatenate([g, -g])
 
+    bounds = [(0.0, float(b)) for b in np.concatenate([1 - base, base])]
+    constraints = [{"type": "ineq", "fun": slack, "jac": slack_grad}]
     h0 = np.full(k, 0.5) if start is None else base
     x0 = np.concatenate([np.maximum(h0 - base, 0.0), np.maximum(base - h0, 0.0)])
     res = optimize.minimize(
@@ -145,10 +150,26 @@ def _solve(
         x0,
         jac=lambda x: grad_obj,
         method="SLSQP",
-        bounds=[(0.0, float(b)) for b in np.concatenate([1 - base, base])],
-        constraints=[{"type": "ineq", "fun": slack, "jac": slack_grad}],
+        bounds=bounds,
+        constraints=constraints,
         options={"maxiter": 500, "ftol": 1e-12},
     )
+    if not res.success:
+        # retry from full hedge (always feasible since residual ES = 0)
+        x_full = np.concatenate([1.0 - base, np.zeros(k)])
+        res2 = optimize.minimize(
+            lambda x: float(grad_obj @ x),
+            x_full,
+            jac=lambda x: grad_obj,
+            method="SLSQP",
+            bounds=bounds,
+            constraints=constraints,
+            options={"maxiter": 500, "ftol": 1e-12},
+        )
+        if res2.success:
+            res = res2
+        else:
+            log.warning("hedge optimizer SLSQP did not converge: %s", res.message)
     h = np.clip(ratios(res.x), 0.0, 1.0)
     # tiny infeasibility from the solver tolerance: scale the residual down proportionally
     if prob.residual_es(h) > prob.es_budget_usd * (1 + 1e-6):

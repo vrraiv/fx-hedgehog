@@ -78,3 +78,12 @@ def test_offline_guard_blocks_network(tmp_path, monkeypatch) -> None:  # type: i
     cache = SeriesCache(tmp_path)
     out = fetch_mod.fetch_all(cache, [by_key("fred:DEXUSEU")], sources=["fred"])
     assert out[0].status == "failed" and "FXRISK_OFFLINE" in out[0].error
+
+
+def test_fred_redacts_api_key_in_errors() -> None:
+    from fx_treasury_risk.data.fred import redact_api_key
+
+    msg = "400 Client Error for url: https://api.stlouisfed.org/fred?series_id=X&api_key=SECRET123&file_type=json"
+    redacted = redact_api_key(msg)
+    assert "SECRET123" not in redacted
+    assert "api_key=REDACTED" in redacted

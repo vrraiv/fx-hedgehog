@@ -95,8 +95,13 @@ HYPOTHETICAL_SHOCKS: tuple[HypotheticalShock, ...] = (
 def replay_returns(prices: pd.DataFrame, window: HistoricalWindow) -> pd.Series:
     """Log change of each currency from the last price on/before ``start`` to ``end``."""
     px = prices.sort_index()
-    p0 = px[px.index <= pd.Timestamp(window.start)].iloc[-1]
-    p1 = px[px.index <= pd.Timestamp(window.end)].iloc[-1]
+    start_ts, end_ts = pd.Timestamp(window.start), pd.Timestamp(window.end)
+    if px.empty or px.index.min() > start_ts or px.index.max() < end_ts:
+        raise ValueError(
+            f"price history does not cover {window.name} ({window.start} to {window.end})"
+        )
+    p0 = px[px.index <= start_ts].iloc[-1]
+    p1 = px[px.index <= end_ts].iloc[-1]
     return pd.Series(np.log(p1.to_numpy(dtype=float) / p0.to_numpy(dtype=float)), index=px.columns)
 
 
@@ -141,8 +146,13 @@ def stress_table(
     ccys = list(exposure_usd.index)
     cov = cv.sample_cov(returns[ccys].dropna(), window)
     rows: list[dict[str, object]] = []
+    px_sub = prices[ccys]
+    px_min = px_sub.index.min() if not px_sub.empty else pd.NaT
+    px_max = px_sub.index.max() if not px_sub.empty else pd.NaT
     for w in HISTORICAL_WINDOWS:
-        shock = replay_returns(prices[ccys], w)
+        if pd.isna(px_min) or px_min > pd.Timestamp(w.start) or px_max < pd.Timestamp(w.end):
+            continue
+        shock = replay_returns(px_sub, w)
         pnl = pnl_from_log_returns(exposure_usd, shock.to_numpy()[None, :])[0]
         worst = str(shock.abs().idxmax())
         rows.append(

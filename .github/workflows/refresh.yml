@@ -85,7 +85,7 @@ jobs:
             sed -n '1,20p' reports/alerts.md 2>/dev/null || echo "(no alerts file)"
             echo '```'
             echo
-            if [ -f reports/decision_report.md ]; then
+            if [ "${{ steps.quality.outcome }}" = "success" ] && [ -f reports/decision_report.md ]; then
               echo "**Decision report summary:**"
               echo
               sed -n '/^## Summary/,/^## The question/p' reports/decision_report.md | sed '1d;$d'

@@ -104,10 +104,14 @@ def build_problem(
         )
         expo_fcy = ex.reindex(ccys).astype(float)
         source = "actual net exposure on the as-of date"
+    missing = expo_fcy[expo_fcy.isna()].index.tolist()
+    if missing:
+        raise ValueError(f"missing exposure for currencies: {missing}")
     expo_usd = (expo_fcy * spot).to_numpy(dtype=float)
     hist = returns.dropna().iloc[-hcfg.risk_window :].to_numpy()
     port = -(hist @ expo_usd)
-    nu = fit_student_df(port / port.std(ddof=1))
+    sd = float(port.std(ddof=1))
+    nu = fit_student_df(port / sd) if sd > 0 else 5.0
     prob = opt.HedgeProblem(
         ccys=ccys,
         exposure_usd=expo_usd,

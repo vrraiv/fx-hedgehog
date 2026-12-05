@@ -152,3 +152,19 @@ def test_implied_moves_lists_unnamed_currencies_by_size() -> None:
     shock = pd.Series({"JPY": 0.10, "BRL": 0.017, "AUD": 0.039, "EUR": 0.036, "INR": 0.006})
     text = stress.implied_moves(shock, {"JPY": 0.10})
     assert text == "AUD +3.9%, EUR +3.6%, BRL +1.7%"
+
+
+def test_replay_returns_rejects_out_of_range_window_and_zero_exposure_safe() -> None:
+    idx = pd.bdate_range("2015-01-05", periods=10)
+    px = pd.DataFrame({"A": np.linspace(1.0, 1.1, 10)}, index=idx)
+    future_w = stress.HistoricalWindow(
+        "future", idx[-1].date(), pd.Timestamp("2020-04-01").date(), ""
+    )
+    with pytest.raises(ValueError, match="does not cover"):
+        stress.replay_returns(px, future_w)
+    r = _gaussian_returns(n=100)
+    zero_w = pd.Series({"A": 0.0, "B": 0.0, "C": 0.0})
+    m = var_es.parametric_student_t(zero_w, cv.sample_cov(r), r, 1, 0.99, "sample", window=100)
+    assert m.var_usd == 0.0 and m.es_usd == 0.0
+    zero_cov = pd.DataFrame(np.zeros((2, 2)), index=["A", "B"], columns=["A", "B"])
+    assert np.isfinite(cv.cov_to_corr(zero_cov).to_numpy()).all()

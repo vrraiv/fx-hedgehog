@@ -148,7 +148,8 @@ def parametric_student_t(
     sigma = _portfolio_sigma(exposure_usd, cov, horizon)
     r = returns[exposure_usd.index].dropna().iloc[-window:]
     port = pnl_from_log_returns(exposure_usd, r.to_numpy())
-    nu = fit_student_df(port / port.std(ddof=1))
+    sd = float(port.std(ddof=1))
+    nu = fit_student_df(port / sd) if sd > 0 else 5.0
     q = stats.t.ppf(alpha, nu)
     scale = sigma * np.sqrt((nu - 2) / nu)
     var = scale * q
@@ -216,7 +217,12 @@ def monte_carlo_t(
     corr = cv.cov_to_corr(cov).to_numpy()
     recent = r.iloc[-window:].to_numpy()
     nu_m = np.array(
-        [fit_student_df(recent[:, j] / recent[:, j].std(ddof=1)) for j in range(r.shape[1])]
+        [
+            fit_student_df(recent[:, j] / sd)
+            if (sd := float(recent[:, j].std(ddof=1))) > 0
+            else 5.0
+            for j in range(r.shape[1])
+        ]
     )
     nu_c = float(np.median(nu_m))
     rng = np.random.default_rng(seed)

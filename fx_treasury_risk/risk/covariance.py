@@ -89,8 +89,11 @@ def ledoit_wolf_cov(r: pd.DataFrame, window: int | None = None) -> tuple[pd.Data
 
 def cov_to_corr(cov: pd.DataFrame) -> pd.DataFrame:
     """Correlation matrix from a covariance matrix."""
-    sd = np.sqrt(np.diag(cov.to_numpy()))
-    c = cov.to_numpy() / np.outer(sd, sd)
+    arr = cov.to_numpy(dtype=float)
+    sd = np.sqrt(np.maximum(np.diag(arr), 0.0))
+    denom = np.outer(sd, sd)
+    c = np.divide(arr, denom, out=np.zeros_like(arr), where=denom > 0)
+    np.fill_diagonal(c, np.where(sd > 0, 1.0, 0.0))
     return pd.DataFrame(c, index=cov.index, columns=cov.columns)
 
 

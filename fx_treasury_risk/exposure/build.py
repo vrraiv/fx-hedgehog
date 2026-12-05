@@ -34,18 +34,24 @@ def build_exposure(
     if not flows_file.exists():
         raise FileNotFoundError(f"{flows_file} not found; run `fxrisk flows` first")
     con = db.connect(paths)
-    if not _table_exists(con, "fx_usd_master"):
-        log.info("fx_usd_master missing; rebuilding the data layer first")
+    try:
+        if not _table_exists(con, "fx_usd_master"):
+            log.info("fx_usd_master missing; rebuilding the data layer first")
+            con.close()
+            con = db.build_database(paths)
+        db.execute_file(con, "060_flows", flows_path=flows_file.as_posix())
+        unmapped = con.execute("SELECT flow_type FROM unmapped_flow_types").fetchall()
+        if unmapped:
+            raise ValueError(
+                f"flow types without a flow_type_map entry: {[u[0] for u in unmapped]}"
+            )
+        for stage in SQL_STAGES[1:]:
+            db.execute_file(con, stage)
+        n = con.execute("SELECT count(*) FROM exposure_daily").fetchall()[0][0]
+        log.info("exposure_daily built: %d rows", n)
+    except Exception:
         con.close()
-        con = db.build_database(paths)
-    db.execute_file(con, "060_flows", flows_path=flows_file.as_posix())
-    unmapped = con.execute("SELECT flow_type FROM unmapped_flow_types").fetchall()
-    if unmapped:
-        raise ValueError(f"flow types without a flow_type_map entry: {[u[0] for u in unmapped]}")
-    for stage in SQL_STAGES[1:]:
-        db.execute_file(con, stage)
-    n = con.execute("SELECT count(*) FROM exposure_daily").fetchall()[0][0]
-    log.info("exposure_daily built: %d rows", n)
+        raise
     return con
 
 
@@ -57,13 +63,13 @@ def _table_exists(con: duckdb.DuckDBPyConnection, name: str) -> bool:
 
 
 def latest_waterfall(con: duckdb.DuckDBPyConnection) -> pd.DataFrame:
-    """Group waterfall by currency on the last exposure date, in USD millions."""
+    """Group waterfall by currency on the last FX date, in USD millions."""
     df = con.execute(
         """
         SELECT ccy, gross_usd / 1e6 AS gross_usd_m, net_usd / 1e6 AS net_usd_m,
                hedge_usd / 1e6 AS hedge_usd_m, net_of_hedges_usd / 1e6 AS net_of_hedges_usd_m
         FROM exposure_waterfall_by_ccy
-        WHERE exposure_date = (SELECT max(exposure_date) FROM exposure_waterfall_by_ccy)
+        WHERE exposure_date = (SELECT max(obs_date) FROM exposure_group_fx)
         ORDER BY abs(net_usd) DESC
         """
     ).df()
@@ -71,7 +77,7 @@ def latest_waterfall(con: duckdb.DuckDBPyConnection) -> pd.DataFrame:
 
 
 def entity_breakdown(con: duckdb.DuckDBPyConnection) -> pd.DataFrame:
-    """Component breakdown per (entity, ccy) on the last date, in USD millions."""
+    """Component breakdown per (entity, ccy) on the last FX date, in USD millions."""
     return con.execute(
         """
         SELECT entity, ccy,
@@ -79,7 +85,7 @@ def entity_breakdown(con: duckdb.DuckDBPyConnection) -> pd.DataFrame:
                payable_usd / 1e6 AS payable_m, intercompany_usd / 1e6 AS intercompany_m,
                net_usd / 1e6 AS net_m
         FROM exposure_daily_usd
-        WHERE exposure_date = (SELECT max(exposure_date) FROM exposure_daily_usd)
+        WHERE exposure_date = (SELECT max(obs_date) FROM exposure_group_fx)
         ORDER BY entity, ccy
         """
     ).df()

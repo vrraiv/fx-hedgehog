@@ -299,6 +299,9 @@ def run_policy_backtest(
             ("policy_backtest_by_year", by_year),
             ("policy_decisions", dec),
         ):
+            if len(frame.columns) == 0:
+                con.execute(f"DROP TABLE IF EXISTS {name}")
+                continue
             con.register("tmp_df", frame)
             con.execute(f"CREATE OR REPLACE TABLE {name} AS SELECT * FROM tmp_df")
             con.unregister("tmp_df")
@@ -442,12 +445,18 @@ def _store_optimizer_positions(
         for c in ccys:
             notional = -float(r[f"h_{c}"]) * float(r[f"expo_{c}"])
             rows.append((rebalance.date(), maturity.date(), "GROUP", c, notional, "optimizer"))
-    con.execute("DELETE FROM hedge_positions WHERE source = 'optimizer'")
-    if rows:
-        con.executemany("INSERT INTO hedge_positions VALUES (?, ?, ?, ?, ?, ?)", rows)
-    # exposure_group_fx is a materialised table: rebuild it so the net-of-hedges basis
-    # used by the hedge, risk and report stages reflects the positions just written
-    db.execute_file(con, "090_exposure_group")
+    con.execute("BEGIN TRANSACTION")
+    try:
+        con.execute("DELETE FROM hedge_positions WHERE source = 'optimizer'")
+        if rows:
+            con.executemany("INSERT INTO hedge_positions VALUES (?, ?, ?, ?, ?, ?)", rows)
+        # exposure_group_fx is a materialised table: rebuild it so the net-of-hedges basis
+        # used by the hedge, risk and report stages reflects the positions just written
+        db.execute_file(con, "090_exposure_group")
+        con.execute("COMMIT")
+    except Exception:
+        con.execute("ROLLBACK")
+        raise
     log.info("stored %d optimizer hedge positions; exposure_group_fx rebuilt", len(rows))
 
 
@@ -511,7 +520,8 @@ def _write_outputs(
     plots.cumulative_pnl_plot(daily, figs / "policy_cumulative_pnl.png")
     ratios = dec[dec["policy"] == "optimizer"].set_index("rebalance")[[f"h_{c}" for c in ccys]]
     ratios.columns = pd.Index(ccys)
-    plots.hedge_ratio_plot(ratios, figs / "policy_hedge_ratios.png")
+    if not ratios.empty:
+        plots.hedge_ratio_plot(ratios, figs / "policy_hedge_ratios.png")
     plots.monthly_pnl_hist(monthly, figs / "policy_monthly_pnl.png", hcfg.es_budget_usd)
 
     s = summary.copy()
@@ -530,8 +540,15 @@ def _write_outputs(
     by = by_year.copy()
     for c in ["pnl_total_usd", "monthly_vol_usd", "worst_month_usd", "carry_usd", "spread_usd"]:
         by[c] = (by[c] / 1e6).round(3)
-    ratio_table = pd.concat(
-        [ratios.mean().round(3).to_frame("mean").T, ratios.iloc[-1].round(3).to_frame("latest").T]
+    ratio_table = (
+        pd.concat(
+            [
+                ratios.mean().round(3).to_frame("mean").T,
+                ratios.iloc[-1].round(3).to_frame("latest").T,
+            ]
+        )
+        if not ratios.empty
+        else pd.DataFrame(columns=ccys)
     )
     write_markdown(
         paths.reports_dir / "policy_backtest.md",

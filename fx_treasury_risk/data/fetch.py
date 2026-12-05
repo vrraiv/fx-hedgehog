@@ -90,9 +90,10 @@ def fetch_all(
             results = {}
             err = str(exc)
         except Exception as exc:
-            log.error("fetch from %s failed: %s", source, exc)
+            msg = fred.redact_api_key(str(exc))
+            log.error("fetch from %s failed: %s", source, msg)
             results = {}
-            err = f"{type(exc).__name__}: {exc}"
+            err = f"{type(exc).__name__}: {msg}"
         else:
             err = ""
         for s in todo:

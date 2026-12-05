@@ -476,6 +476,8 @@ def check_rates_range(con: duckdb.DuckDBPyConnection) -> CheckResult:
         GROUP BY ALL ORDER BY ALL
     """
     ev = con.execute(q).df()
+    if ev.empty:
+        return CheckResult("rates_range", "FAIL", "no policy rate observations found")
     lo, hi = RATE_RANGE
     bad = ev[(ev["min_pct"] < lo) | (ev["max_pct"] > hi)]
     if not bad.empty:
