@@ -1,12 +1,12 @@
 # Data quality report
 
-Generated 2026-11-10 19:07 UTC - overall **WARN**
+Generated 2026-12-01 00:18 UTC - overall **WARN**
 
 | check | status | summary |
 |---|---|---|
 | cache_complete | PASS | all 66 registered series cached |
 | schema | PASS | all cached files well-formed |
-| staleness | WARN | 2 series stale or lagging |
+| staleness | WARN | 1 series stale or lagging |
 | reconciliation | PASS | all 20 currency/source pairs within tolerance |
 | master_completeness | PASS | 0 NULL cells across 10 currencies; 1 cells filled from BoC/ECB |
 | calendar | PASS | no gaps longer than 6 calendar days |
@@ -25,12 +25,11 @@ all cached files well-formed
 
 ### staleness - **WARN**
 
-2 series stale or lagging
+1 series stale or lagging
 
 | series | last_date | retrieved | lag_days | limit_days | level |
 |---|---|---|---|---|---|
-| statcan:v1446859481 | 2026-08-01 | 2026-11-10 | 101 | 130 | WARN |
-| statcan:v1446859483 | 2026-08-01 | 2026-11-10 | 101 | 130 | WARN |
+| bis:D.IN | 2026-10-19 | 2026-12-01 | 43 | 45 | WARN |
 
 ### reconciliation - **PASS**
 
@@ -38,26 +37,26 @@ all 20 currency/source pairs within tolerance
 
 | ccy | source | n_days | median_abs_bp | p99_abs_bp | max_abs_bp | mean_bp | status | breaches |
 |---|---|---|---|---|---|---|---|---|
-| AUD | boc | 4120 | 2.29 | 31.6 | 95.8 | -0.83 | PASS |  |
-| BRL | boc | 4120 | 4.81 | 55.7 | 132.9 | -1.63 | PASS |  |
-| CAD | boc | 4120 | 2.17 | 24.8 | 64.5 | -0.75 | PASS |  |
-| CHF | boc | 4120 | 2.45 | 24.6 | 87.7 | -0.91 | PASS |  |
-| EUR | boc | 4120 | 1.62 | 23.5 | 82 | -0.25 | PASS |  |
-| GBP | boc | 4120 | 1.88 | 30.4 | 68.5 | -0.97 | PASS |  |
-| INR | boc | 4119 | 2.67 | 38.6 | 200.4 | -1.49 | PASS |  |
-| JPY | boc | 4120 | 3.26 | 28.3 | 183.1 | -0.56 | PASS |  |
-| MXN | boc | 4120 | 3.19 | 46.6 | 126.7 | -1.32 | PASS |  |
-| SGD | boc | 4120 | 1.97 | 13.8 | 49.1 | -1.33 | PASS |  |
-| AUD | ecb | 4161 | 19.43 | 115.1 | 274.5 | -0.61 | PASS |  |
-| BRL | ecb | 4161 | 35.18 | 183.9 | 759.7 | -0.35 | PASS |  |
-| CAD | ecb | 4161 | 17.11 | 98.6 | 246.7 | -0.52 | PASS |  |
-| CHF | ecb | 4161 | 17.51 | 109.8 | 292.7 | -2.36 | PASS |  |
-| EUR | ecb | 4161 | 16.22 | 103.7 | 277.1 | -1.06 | PASS |  |
-| GBP | ecb | 4161 | 16.46 | 97.1 | 238 | -1.35 | PASS |  |
-| INR | ecb | 4160 | 6.54 | 57.3 | 206.3 | -4.66 | PASS |  |
-| JPY | ecb | 4161 | 15.28 | 104.9 | 358.1 | -1.21 | PASS |  |
-| MXN | ecb | 4161 | 25.98 | 127.4 | 262.1 | -1.01 | PASS |  |
-| SGD | ecb | 4161 | 8.6 | 50.9 | 125.6 | -1.75 | PASS |  |
+| AUD | boc | 4130 | 2.3 | 31.6 | 95.8 | -0.82 | PASS |  |
+| BRL | boc | 4130 | 4.81 | 55.6 | 132.9 | -1.61 | PASS |  |
+| CAD | boc | 4130 | 2.17 | 24.8 | 64.5 | -0.74 | PASS |  |
+| CHF | boc | 4130 | 2.45 | 24.6 | 87.7 | -0.91 | PASS |  |
+| EUR | boc | 4130 | 1.62 | 23.5 | 82 | -0.24 | PASS |  |
+| GBP | boc | 4130 | 1.88 | 30.4 | 68.5 | -0.96 | PASS |  |
+| INR | boc | 4129 | 2.66 | 38.6 | 200.4 | -1.48 | PASS |  |
+| JPY | boc | 4130 | 3.26 | 28.3 | 183.1 | -0.56 | PASS |  |
+| MXN | boc | 4130 | 3.2 | 46.6 | 126.7 | -1.32 | PASS |  |
+| SGD | boc | 4130 | 1.97 | 13.8 | 49.1 | -1.33 | PASS |  |
+| AUD | ecb | 4171 | 19.43 | 115 | 274.5 | -0.56 | PASS |  |
+| BRL | ecb | 4171 | 35.13 | 183.8 | 759.7 | -0.29 | PASS |  |
+| CAD | ecb | 4171 | 17.09 | 98.5 | 246.7 | -0.49 | PASS |  |
+| CHF | ecb | 4171 | 17.51 | 109.7 | 292.7 | -2.32 | PASS |  |
+| EUR | ecb | 4171 | 16.22 | 103.6 | 277.1 | -1.03 | PASS |  |
+| GBP | ecb | 4171 | 16.46 | 97.1 | 238 | -1.3 | PASS |  |
+| INR | ecb | 4170 | 6.53 | 57.3 | 206.3 | -4.65 | PASS |  |
+| JPY | ecb | 4171 | 15.19 | 104.9 | 358.1 | -1.2 | PASS |  |
+| MXN | ecb | 4171 | 25.98 | 127.4 | 262.1 | -1 | PASS |  |
+| SGD | ecb | 4171 | 8.59 | 50.9 | 125.6 | -1.73 | PASS |  |
 
 ### master_completeness - **PASS**
 
@@ -65,16 +64,16 @@ all 20 currency/source pairs within tolerance
 
 | ccy | n_days | n_null | n_fred | n_boc | n_ecb | null_share |
 |---|---|---|---|---|---|---|
-| AUD | 4215 | 0 | 4,215 | 0 | 0 | 0 |
-| BRL | 4215 | 0 | 4,215 | 0 | 0 | 0 |
-| CAD | 4215 | 0 | 4,215 | 0 | 0 | 0 |
-| CHF | 4215 | 0 | 4,215 | 0 | 0 | 0 |
-| EUR | 4215 | 0 | 4,215 | 0 | 0 | 0 |
-| GBP | 4215 | 0 | 4,215 | 0 | 0 | 0 |
-| INR | 4215 | 0 | 4,214 | 1 | 0 | 0 |
-| JPY | 4215 | 0 | 4,215 | 0 | 0 | 0 |
-| MXN | 4215 | 0 | 4,215 | 0 | 0 | 0 |
-| SGD | 4215 | 0 | 4,215 | 0 | 0 | 0 |
+| AUD | 4225 | 0 | 4,225 | 0 | 0 | 0 |
+| BRL | 4225 | 0 | 4,225 | 0 | 0 | 0 |
+| CAD | 4225 | 0 | 4,225 | 0 | 0 | 0 |
+| CHF | 4225 | 0 | 4,225 | 0 | 0 | 0 |
+| EUR | 4225 | 0 | 4,225 | 0 | 0 | 0 |
+| GBP | 4225 | 0 | 4,225 | 0 | 0 | 0 |
+| INR | 4225 | 0 | 4,224 | 1 | 0 | 0 |
+| JPY | 4225 | 0 | 4,225 | 0 | 0 | 0 |
+| MXN | 4225 | 0 | 4,225 | 0 | 0 | 0 |
+| SGD | 4225 | 0 | 4,225 | 0 | 0 | 0 |
 
 ### calendar - **PASS**
 
@@ -118,14 +117,14 @@ all 11 rate series within [-2.0, 40.0] percent
 
 | source | series_id | ccy | min_pct | max_pct | last_date |
 |---|---|---|---|---|---|
-| bis | D.AU | AUD | 0.1 | 4.75 | 2026-10-29 |
-| bis | D.BR | BRL | 2 | 15 | 2026-11-03 |
-| bis | D.CA | CAD | 0.25 | 5 | 2026-11-02 |
-| bis | D.CH | CHF | -0.75 | 1.75 | 2026-11-03 |
-| bis | D.GB | GBP | 0.1 | 5.25 | 2026-11-02 |
+| bis | D.AU | AUD | 0.1 | 4.85 | 2026-11-19 |
+| bis | D.BR | BRL | 2 | 15 | 2026-11-24 |
+| bis | D.CA | CAD | 0.25 | 5 | 2026-11-23 |
+| bis | D.CH | CHF | -0.75 | 1.75 | 2026-11-24 |
+| bis | D.GB | GBP | 0.1 | 5.25 | 2026-11-23 |
 | bis | D.IN | INR | 4 | 8.5 | 2026-10-19 |
-| bis | D.JP | JPY | -0.1 | 1.25 | 2026-11-03 |
-| bis | D.MX | MXN | 3 | 11.25 | 2026-11-03 |
-| bis | D.US | USD | 0.12 | 5.38 | 2026-11-03 |
-| bis | D.XM | EUR | 0 | 4.5 | 2026-11-03 |
-| ecb | FM.D.U2.EUR.4F.KR.DFR.LEV | EUR | -0.5 | 4 | 2026-11-10 |
+| bis | D.JP | JPY | -0.1 | 1.25 | 2026-11-24 |
+| bis | D.MX | MXN | 3 | 11.25 | 2026-11-24 |
+| bis | D.US | USD | 0.12 | 5.38 | 2026-11-24 |
+| bis | D.XM | EUR | 0 | 4.5 | 2026-11-24 |
+| ecb | FM.D.U2.EUR.4F.KR.DFR.LEV | EUR | -0.5 | 4 | 2026-11-30 |

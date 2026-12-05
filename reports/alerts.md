@@ -1,17 +1,16 @@
 # Alerts
 
-Generated 2026-11-10 19:07 UTC
+Generated 2026-12-01 00:18 UTC
 
 0 FAIL, 2 WARN
 
 ### staleness - **WARN**
 
-2 series stale or lagging
+1 series stale or lagging
 
 | series | last_date | retrieved | lag_days | limit_days | level |
 |---|---|---|---|---|---|
-| statcan:v1446859481 | 2026-08-01 | 2026-11-10 | 101 | 130 | WARN |
-| statcan:v1446859483 | 2026-08-01 | 2026-11-10 | 101 | 130 | WARN |
+| bis:D.IN | 2026-10-19 | 2026-12-01 | 43 | 45 | WARN |
 
 ### return_outliers - **WARN**
 
