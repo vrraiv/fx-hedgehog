@@ -1,12 +1,12 @@
 # Data quality report
 
-Generated 2026-12-01 00:18 UTC - overall **WARN**
+Generated 2026-12-08 00:44 UTC - overall **FAIL**
 
 | check | status | summary |
 |---|---|---|
 | cache_complete | PASS | all 66 registered series cached |
 | schema | PASS | all cached files well-formed |
-| staleness | WARN | 1 series stale or lagging |
+| staleness | FAIL | 13 series stale or lagging |
 | reconciliation | PASS | all 20 currency/source pairs within tolerance |
 | master_completeness | PASS | 0 NULL cells across 10 currencies; 1 cells filled from BoC/ECB |
 | calendar | PASS | no gaps longer than 6 calendar days |
@@ -23,13 +23,25 @@ all 66 registered series cached
 
 all cached files well-formed
 
-### staleness - **WARN**
+### staleness - **FAIL**
 
-1 series stale or lagging
+13 series stale or lagging
 
 | series | last_date | retrieved | lag_days | limit_days | level |
 |---|---|---|---|---|---|
-| bis:D.IN | 2026-10-19 | 2026-12-01 | 43 | 45 | WARN |
+| fred:DEXUSEU | 2026-11-23 | 2026-12-08 | 15 | 14 | FAIL |
+| fred:DEXUSUK | 2026-11-23 | 2026-12-08 | 15 | 14 | FAIL |
+| fred:DEXCAUS | 2026-11-23 | 2026-12-08 | 15 | 14 | FAIL |
+| fred:DEXJPUS | 2026-11-23 | 2026-12-08 | 15 | 14 | FAIL |
+| fred:DEXUSAL | 2026-11-23 | 2026-12-08 | 15 | 14 | FAIL |
+| fred:DEXSZUS | 2026-11-23 | 2026-12-08 | 15 | 14 | FAIL |
+| fred:DEXMXUS | 2026-11-23 | 2026-12-08 | 15 | 14 | FAIL |
+| fred:DEXBZUS | 2026-11-23 | 2026-12-08 | 15 | 14 | FAIL |
+| fred:DEXINUS | 2026-11-23 | 2026-12-08 | 15 | 14 | FAIL |
+| fred:DEXSIUS | 2026-11-23 | 2026-12-08 | 15 | 14 | FAIL |
+| bis:D.IN | 2026-10-19 | 2026-12-08 | 50 | 45 | FAIL |
+| statcan:v1446859481 | 2026-09-01 | 2026-12-08 | 98 | 130 | WARN |
+| statcan:v1446859483 | 2026-09-01 | 2026-12-08 | 98 | 130 | WARN |
 
 ### reconciliation - **PASS**
 
@@ -117,14 +129,14 @@ all 11 rate series within [-2.0, 40.0] percent
 
 | source | series_id | ccy | min_pct | max_pct | last_date |
 |---|---|---|---|---|---|
-| bis | D.AU | AUD | 0.1 | 4.85 | 2026-11-19 |
-| bis | D.BR | BRL | 2 | 15 | 2026-11-24 |
-| bis | D.CA | CAD | 0.25 | 5 | 2026-11-23 |
-| bis | D.CH | CHF | -0.75 | 1.75 | 2026-11-24 |
-| bis | D.GB | GBP | 0.1 | 5.25 | 2026-11-23 |
+| bis | D.AU | AUD | 0.1 | 4.85 | 2026-11-26 |
+| bis | D.BR | BRL | 2 | 15 | 2026-12-01 |
+| bis | D.CA | CAD | 0.25 | 5 | 2026-11-30 |
+| bis | D.CH | CHF | -0.75 | 1.75 | 2026-12-01 |
+| bis | D.GB | GBP | 0.1 | 5.25 | 2026-11-30 |
 | bis | D.IN | INR | 4 | 8.5 | 2026-10-19 |
-| bis | D.JP | JPY | -0.1 | 1.25 | 2026-11-24 |
-| bis | D.MX | MXN | 3 | 11.25 | 2026-11-24 |
-| bis | D.US | USD | 0.12 | 5.38 | 2026-11-24 |
-| bis | D.XM | EUR | 0 | 4.5 | 2026-11-24 |
-| ecb | FM.D.U2.EUR.4F.KR.DFR.LEV | EUR | -0.5 | 4 | 2026-11-30 |
+| bis | D.JP | JPY | -0.1 | 1.25 | 2026-12-01 |
+| bis | D.MX | MXN | 3 | 11.25 | 2026-12-01 |
+| bis | D.US | USD | 0.12 | 5.38 | 2026-11-30 |
+| bis | D.XM | EUR | 0 | 4.5 | 2026-12-01 |
+| ecb | FM.D.U2.EUR.4F.KR.DFR.LEV | EUR | -0.5 | 4 | 2026-12-08 |
