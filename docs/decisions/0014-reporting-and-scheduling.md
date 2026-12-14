@@ -39,7 +39,7 @@ production versus in this repository; and how should a data refresh reach `main`
   test the stages, which the CLI tests already do. `tests/test_dag.py` parses the file
   and asserts its stage list equals the CLI's `all` order, so the two cannot drift.
 * **Scheduled refresh runs in GitHub Actions and opens a pull request**
-  (`.github/workflows/refresh.yml`, Mondays 11:30 UTC and on demand). It re-downloads
+  (`.github/workflows/refresh.yml`, Wednesdays 11:30 UTC and on demand). It re-downloads
   every series with the `FRED_API_KEY` secret, runs the pipeline, and commits
   `data/cache/**` and `reports/**` to a branch via `peter-evans/create-pull-request`. It
   never pushes to `main`: the PR runs the normal CI from the refreshed cache and a person

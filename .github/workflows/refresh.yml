@@ -13,7 +13,13 @@ name: weekly refresh
 
 on:
   schedule:
-    - cron: "30 11 * * 1" # Mondays 11:30 UTC: after the Friday H.10 fixings are on FRED
+    # Wednesdays 11:30 UTC. The Fed publishes H.10 on Monday at about 4:15 pm ET (Tuesday
+    # after a Monday holiday) with fixings through the previous Friday, and FRED picks it up
+    # some hours later: on 2026-12-07 it had not done so by 7:45 pm ET. A Wednesday run is
+    # clear of both delays; the newest fixing is then 5 days old (12 after a short holiday
+    # release), inside the 14-day staleness limit. The old Monday 11:30 UTC slot ran before
+    # that week's release and failed on 2026-12-08 after the Thanksgiving release was short.
+    - cron: "30 11 * * 3"
   workflow_dispatch:
 
 permissions:

@@ -150,7 +150,7 @@ the latest run's (`fxrisk readme --check` only reports whether the block is stal
 
 ### Keeping the data current
 
-`.github/workflows/refresh.yml` runs every Monday (and on demand): it re-downloads every
+`.github/workflows/refresh.yml` runs every Wednesday (and on demand): it re-downloads every
 series using the `FRED_API_KEY` repository secret, reruns the pipeline, and opens a pull
 request with the updated `data/cache/` and `reports/`. Nothing is pushed to `main`
 directly; the PR runs the normal CI and is merged by a person after reading
