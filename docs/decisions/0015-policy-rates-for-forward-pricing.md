@@ -1,6 +1,7 @@
 # ADR-0015: Price forwards off central-bank policy rates
 
-**Status:** accepted, 2026-11-09. Supersedes the source table in ADR-0006.
+**Status:** accepted, 2026-11-09; amended 2026-12-14 (hand-entered rates). Supersedes the
+source table in ADR-0006.
 
 ## Context
 
@@ -71,3 +72,24 @@ daily series:
   AUD, BRL, INR), and SGD carry is still zero by construction (backlog B1).
 * A free source of OIS rates would replace this table without changing anything
   downstream: `rates_short` is the only input to forward pricing (backlog B2).
+
+## Amendment, 2026-12-14: hand-entered rates
+
+The BIS series can lag a central bank decision by weeks. On December 14, 2026 the BIS
+series for India still ended on October 19 at 5.50%, although the Reserve Bank of India
+had raised its policy rate to 6.00% from December 4. The 120-day rule above does not
+cover a case like this: the lagging series is still the primary, and INR has no fallback.
+
+* **Override file.** A decision the BIS has not yet published is entered in
+  `data/manual/policy_rates.csv` with its currency, effective date, rate, the date it was
+  last verified and a note on where the number came from. The file sits outside
+  `data/cache/`, so a refresh never overwrites it.
+* **Precedence.** `rates_short` uses a manual rate only while its effective date is later
+  than the primary's latest observation. Once the primary has a later observation, it
+  takes over again. A manual rate never competes with an ordinary fallback, so the
+  120-day rule is unchanged.
+* **Quality.** A lagging policy-rate series that a manual entry covers is reported as WARN
+  rather than FAIL, but only while the entry was verified within the series' staleness
+  limit of 45 days. The `manual_rates` check warns whenever a manual rate is in use. It
+  fails if the rate is out of range, if the currency has no primary to override, or if
+  the primary disagrees once it reaches the effective date.

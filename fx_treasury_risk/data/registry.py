@@ -75,7 +75,8 @@ def _fx(
 
 # ---------------------------------------------------------------------------------------
 # FRED (Federal Reserve Bank of St. Louis). H.10 FX rates are noon buying rates in New York,
-# released weekly on Monday for the previous week, hence the 14-day staleness allowance.
+# released weekly by the Fed on Monday at about 4:15 pm ET for the previous business week,
+# and on FRED some hours after that, hence the 14-day staleness allowance.
 # ---------------------------------------------------------------------------------------
 _FRED_FX: list[SeriesSpec] = [
     _fx(

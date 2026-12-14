@@ -67,6 +67,11 @@ class Paths:
         return self.data_dir / "cache"
 
     @property
+    def manual_policy_rates_path(self) -> Path:
+        """Hand-entered policy rates (committed to git; see ``data/manual.py``)."""
+        return self.data_dir / "manual" / "policy_rates.csv"
+
+    @property
     def db_path(self) -> Path:
         """DuckDB database file; always rebuilt from the cache, never committed."""
         return self.data_dir / "fxrisk.duckdb"

@@ -18,6 +18,7 @@ import duckdb
 import pandas as pd
 
 from fx_treasury_risk import config
+from fx_treasury_risk.data import manual
 from fx_treasury_risk.data.cache import SeriesCache
 from fx_treasury_risk.data.registry import ALL_SERIES
 
@@ -74,6 +75,9 @@ def build_database(paths: config.Paths) -> duckdb.DuckDBPyConnection:
     cache_glob = (paths.cache_dir / "*" / "*.csv").as_posix().replace("'", "''")
     execute_file(con, "010_raw_observations", cache_glob=cache_glob)
     check_raw_counts(con, SeriesCache(paths.cache_dir))
+    con.register("manual_df", manual.load_policy_rates(paths.manual_policy_rates_path))
+    execute_file(con, "015_manual_policy_rates")
+    con.unregister("manual_df")
     con.register("catalog_df", catalog_frame())
     execute_file(con, "020_series_catalog")
     con.unregister("catalog_df")

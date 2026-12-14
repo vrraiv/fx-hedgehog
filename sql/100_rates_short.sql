@@ -12,6 +12,13 @@
 -- Each rate is carried forward to every business day with an ASOF JOIN (a policy rate
 -- holds until it is changed). A fallback is used only when the primary series is more
 -- than 120 days stale.
+--
+-- A hand-entered rate (data/manual/policy_rates.csv, loaded by 015_manual_policy_rates.sql
+-- as source 'manual') is candidate rank 0 for its currency, with the primary's day count.
+-- It wins only while its effective date is later than the primary's latest observation on
+-- or before the pricing date: it covers a decision the primary has not caught up with, and
+-- the primary takes over again as soon as it has a later observation. It never competes
+-- with an ordinary fallback otherwise, so the 120-day rule above is unchanged.
 
 CREATE OR REPLACE TABLE rate_sources (
     ccy          VARCHAR NOT NULL,
@@ -39,13 +46,22 @@ CREATE OR REPLACE TABLE rates_short AS
 WITH calendar AS (
     SELECT DISTINCT obs_date FROM fx_usd_master
 ),
+candidates AS (
+    -- the registered sources plus, for any currency with hand-entered rates, a rank-0
+    -- 'manual' candidate on the primary's day count
+    SELECT ccy, rank, source, series_id, day_count FROM rate_sources
+    UNION ALL
+    SELECT m.ccy, 0 AS rank, 'manual' AS source, m.ccy AS series_id, p.day_count
+    FROM (SELECT DISTINCT ccy FROM manual_policy_rates) AS m
+    JOIN rate_sources AS p ON p.ccy = m.ccy AND p.rank = 1
+),
 obs AS (
     -- every observation of every candidate series, with its metadata attached
     SELECT
         r.ccy, r.rank, r.source, r.series_id, r.day_count,
         o.obs_date AS rate_date,
         o.value    AS rate_pct
-    FROM rate_sources     AS r
+    FROM candidates       AS r
     JOIN raw_observations AS o USING (source, series_id)
 ),
 grid AS (
@@ -53,7 +69,7 @@ grid AS (
     -- its left side so that each currency/rank pair is matched independently
     SELECT c.obs_date, r.ccy, r.rank
     FROM calendar AS c
-    CROSS JOIN (SELECT DISTINCT ccy, rank FROM rate_sources) AS r
+    CROSS JOIN (SELECT DISTINCT ccy, rank FROM candidates) AS r
 ),
 latest AS (
     -- the rate in force on each date, per currency and rank
@@ -68,24 +84,38 @@ latest AS (
      AND o.rank = g.rank
      AND o.rate_date <= g.obs_date
 ),
-chosen AS (
-    -- precedence: fresh primary, then fallback, then a stale primary rather than nothing
-    SELECT *
+available AS (
+    -- the candidates that have a rate on each date, with the primary's latest rate date
+    SELECT
+        *,
+        max(CASE WHEN rank = 1 THEN rate_date END)
+            OVER (PARTITION BY obs_date, ccy) AS primary_rate_date
     FROM latest
     WHERE rate_pct IS NOT NULL
+),
+chosen AS (
+    -- precedence: a manual rate newer than the primary, then a fresh primary, then the
+    -- fallback, then a stale primary rather than nothing; a manual rate the primary has
+    -- caught up with comes last
+    SELECT *
+    FROM available
     QUALIFY row_number() OVER (
         PARTITION BY obs_date, ccy
         ORDER BY CASE
-            WHEN rank = 1 AND days_stale <= 120 THEN 0
-            WHEN rank = 2                       THEN 1
-            ELSE 2
+            WHEN rank = 0 AND (primary_rate_date IS NULL OR rate_date > primary_rate_date)
+                                                THEN 0
+            WHEN rank = 1 AND days_stale <= 120 THEN 1
+            WHEN rank = 2                       THEN 2
+            WHEN rank = 1                       THEN 3
+            ELSE 4
         END
     ) = 1
 )
 SELECT
     obs_date, ccy, rate_pct, source, series_id, rate_date, days_stale, day_count,
     false        AS is_proxy,
-    rank = 2     AS is_fallback
+    rank = 2     AS is_fallback,
+    rank = 0     AS is_manual
 FROM chosen
 
 UNION ALL
@@ -95,7 +125,8 @@ SELECT
     obs_date, 'SGD' AS ccy, rate_pct, 'proxy:USD' AS source, series_id, rate_date, days_stale,
     day_count,           -- same day count as USD so the proxy carry is exactly zero
     true         AS is_proxy,
-    rank = 2     AS is_fallback
+    rank = 2     AS is_fallback,
+    rank = 0     AS is_manual
 FROM chosen
 WHERE ccy = 'USD'
 ORDER BY obs_date, ccy;
