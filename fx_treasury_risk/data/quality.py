@@ -26,6 +26,7 @@ import pandas as pd
 from rich.table import Table
 
 from fx_treasury_risk import config, db
+from fx_treasury_risk.data import manual
 from fx_treasury_risk.data.cache import SeriesCache
 from fx_treasury_risk.data.registry import ALL_SERIES, SeriesSpec
 from fx_treasury_risk.report.tables import df_to_markdown as _df_to_markdown
@@ -206,17 +207,51 @@ def check_schema(cache: SeriesCache, specs: Sequence[SeriesSpec] = ALL_SERIES) -
     return CheckResult("schema", "PASS", "all cached files well-formed")
 
 
+def _manual_cover(
+    manual_rates: pd.DataFrame, spec: SeriesSpec, last_date: str, retrieved: pd.Timestamp
+) -> tuple[Status, str] | None:
+    """How a hand-entered rate changes a lagging policy-rate series' staleness level.
+
+    A policy-rate series is covered when its currency has a manual entry dated after the
+    series' last observation: the rates table prices off that entry, so the lag no longer
+    leaves a stale rate in use. Cover lasts while the entry was verified within the
+    series' own staleness limit, and only lowers a FAIL to WARN so the alert stays visible.
+    Returns None when there is no such entry.
+    """
+    if spec.category != "policy_rate" or manual_rates.empty:
+        return None
+    rows = manual_rates[
+        (manual_rates["ccy"] == spec.ccy)
+        & (manual_rates["effective_date"] > pd.Timestamp(last_date))
+    ]
+    if rows.empty:
+        return None
+    row = rows.sort_values("effective_date").iloc[-1]
+    eff = pd.Timestamp(row["effective_date"]).date().isoformat()
+    verified = pd.Timestamp(row["verified_on"])
+    age = (retrieved.normalize() - verified.normalize()).days
+    what = f"manual {row['rate_pct']:g}% from {eff}, verified {verified.date().isoformat()}"
+    if age > spec.stale_after_days:
+        return "FAIL", f"{what} ({age} days ago): re-verify or update the manual entry"
+    return "WARN", f"covered by {what}"
+
+
 def check_staleness(
-    cache: SeriesCache, today: date | None = None, specs: Sequence[SeriesSpec] = ALL_SERIES
+    cache: SeriesCache,
+    today: date | None = None,
+    specs: Sequence[SeriesSpec] = ALL_SERIES,
+    manual_rates: pd.DataFrame | None = None,
 ) -> CheckResult:
     """Last observation must be recent relative to retrieval; retrieval must be recent too.
 
     Lag between retrieval and the last observation is judged against each series'
     ``stale_after_days`` (FAIL beyond it, WARN beyond half of it). The age of the cache
     itself is only a WARN: CI runs from a committed cache that may be weeks old, and
-    that is by design.
+    that is by design. A lagging policy-rate series covered by a recently verified manual
+    entry (``data/manual/policy_rates.csv``) is lowered from FAIL to WARN.
     """
     today = today or datetime.now(UTC).date()
+    manual_rates = manual.empty_frame() if manual_rates is None else manual_rates
     manifest = cache.manifest()
     rows: list[dict[str, object]] = []
     status: Status = "PASS"
@@ -237,6 +272,13 @@ def check_staleness(
             level = "FAIL"
         elif lag > STALE_WARN_FRACTION * spec.stale_after_days:
             level = "WARN"
+        note = ""
+        if level != "PASS":
+            cover = _manual_cover(manual_rates, spec, entry.last_date, retrieved)
+            if cover is not None:
+                cover_level, note = cover
+                if level == "FAIL":
+                    level = cover_level
         if level != "PASS":
             rows.append(
                 {
@@ -246,6 +288,7 @@ def check_staleness(
                     "lag_days": lag,
                     "limit_days": spec.stale_after_days,
                     "level": level,
+                    "note": note,
                 }
             )
             if _ORDER[level] < _ORDER[status]:
@@ -262,6 +305,7 @@ def check_staleness(
                     "lag_days": age,
                     "limit_days": CACHE_AGE_WARN_DAYS,
                     "level": "WARN",
+                    "note": "",
                 }
             )
             status = "WARN" if status == "PASS" else status
@@ -489,6 +533,65 @@ def check_rates_range(con: duckdb.DuckDBPyConnection) -> CheckResult:
     )
 
 
+#: Largest gap (percentage points) between a manual rate and the primary series' value on
+#: the same date before the two are said to disagree.
+MANUAL_RATE_TOLERANCE_PCT = 0.005
+
+
+def check_manual_rates(con: duckdb.DuckDBPyConnection) -> CheckResult:
+    """Hand-entered policy rates: plausible, consistent with the primary, and visible.
+
+    For each row of ``data/manual/policy_rates.csv``: FAIL if the rate is out of range,
+    if the currency has no primary policy-rate series to override, or if the primary has
+    since published the effective date and disagrees. WARN if the entry is in use (the
+    primary has not reached its effective date), so the alerts say a rate was typed in,
+    and WARN if the primary has caught up and agrees, so the row can be removed.
+    """
+    q = """
+        SELECT
+            m.ccy, m.effective_date, m.rate_pct, m.verified_on,
+            p.source || ':' || p.series_id AS primary_series,
+            (SELECT max(o.obs_date) FROM raw_observations o
+              WHERE o.source = p.source AND o.series_id = p.series_id) AS primary_last_date,
+            (SELECT arg_min(o.value, o.obs_date) FROM raw_observations o
+              WHERE o.source = p.source AND o.series_id = p.series_id
+                AND o.obs_date >= m.effective_date) AS primary_pct
+        FROM manual_policy_rates m
+        LEFT JOIN rate_sources p ON p.ccy = m.ccy AND p.rank = 1
+        ORDER BY m.ccy, m.effective_date
+    """
+    ev = con.execute(q).df()
+    if ev.empty:
+        return CheckResult("manual_rates", "PASS", "no manual policy-rate entries")
+    lo, hi = RATE_RANGE
+    findings: list[str] = []
+    for _, r in ev.iterrows():
+        if not lo <= r["rate_pct"] <= hi:
+            finding = f"FAIL: outside [{lo}, {hi}] percent"
+        elif pd.isna(r["primary_series"]):
+            finding = "FAIL: no primary policy-rate series for this currency; entry unused"
+        elif pd.isna(r["primary_pct"]):
+            finding = "WARN: in use; the primary has not reached the effective date"
+        elif abs(r["primary_pct"] - r["rate_pct"]) > MANUAL_RATE_TOLERANCE_PCT:
+            finding = f"FAIL: the primary now reports {r['primary_pct']:g}% for this date"
+        else:
+            finding = "WARN: the primary has caught up and agrees; the row can be removed"
+        findings.append(finding)
+    ev["finding"] = findings
+    status: Status = (
+        "FAIL"
+        if any(f.startswith("FAIL") for f in findings)
+        else ("WARN" if any(f.startswith("WARN") for f in findings) else "PASS")
+    )
+    n_use = sum(f.startswith("WARN: in use") for f in findings)
+    summary = f"{len(ev)} manual policy-rate entries, {n_use} in use"
+    if status == "FAIL":
+        summary += f"; {sum(f.startswith('FAIL') for f in findings)} with problems"
+    for col in ("effective_date", "verified_on", "primary_last_date"):
+        ev[col] = pd.to_datetime(ev[col]).dt.date.astype(str)
+    return CheckResult("manual_rates", status, summary, ev)
+
+
 # ---------------------------------------------------------------------------------------
 # driver
 # ---------------------------------------------------------------------------------------
@@ -509,9 +612,16 @@ def run_quality(
     report = QualityReport()
     report.checks.append(check_cache_complete(cache, specs))
     report.checks.append(check_schema(cache, specs))
-    report.checks.append(check_staleness(cache, today, specs))
-    if report.checks[0].status == "FAIL" or report.checks[1].status == "FAIL":
-        log.error("cache incomplete or malformed; skipping database checks")
+    manual_ok = True
+    try:
+        manual_rates = manual.load_policy_rates(paths.manual_policy_rates_path)
+    except ValueError as exc:
+        manual_ok = False
+        manual_rates = manual.empty_frame()
+        report.checks.append(CheckResult("manual_rates", "FAIL", str(exc)))
+    report.checks.append(check_staleness(cache, today, specs, manual_rates))
+    if report.checks[0].status == "FAIL" or report.checks[1].status == "FAIL" or not manual_ok:
+        log.error("cache or manual rates incomplete or malformed; skipping database checks")
     else:
         con = db.build_database(paths)
         try:
@@ -520,6 +630,7 @@ def run_quality(
             report.checks.append(check_calendar(con))
             report.checks.append(check_return_outliers(con))
             report.checks.append(check_rates_range(con))
+            report.checks.append(check_manual_rates(con))
         finally:
             con.close()
     if write:
