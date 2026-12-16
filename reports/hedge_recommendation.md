@@ -1,64 +1,64 @@
-# Hedge recommendation as of 2026-11-23
+# Hedge recommendation as of 2026-12-11
 
 ## Setup
 
-Exposure input: calendar_ar1 median forecast, averaged over the trading days of 2026-12. Risk model: Student-t with EWMA(0.94) covariance at 21 days / 99%. Forwards: 30-day tenor priced by CIP.
+Exposure input: calendar_ar1 median forecast, averaged over the trading days of 2027-01. Risk model: Student-t with EWMA(0.94) covariance at 21 days / 99%. Forwards: 30-day tenor priced by CIP.
 
 ## Headline
 
 | quantity | value |
 |---|---|
-| unhedged ES (USD m) | 14.38 |
+| unhedged ES (USD m) | 10.86 |
 | ES budget (USD m) | 4 |
 | residual ES with recommended hedges (USD m) | 4 |
-| expected carry cost per year (USD m) | -0.62 |
-| spread cost per year (USD m) | 0.35 |
-| tail index nu | 5.15 |
+| expected carry cost per year (USD m) | -1.3 |
+| spread cost per year (USD m) | 0.24 |
+| tail index nu | 5.47 |
 | budget binding | yes |
 
 ## Recommended hedge ratios by currency
 
 | ccy | exposure (currency units) | exposure (USD m) | hedge ratio | forward notional (USD m) | carry (% / yr, + = cost) | spread (bp) | rate source | proxy rate |
 |---|---|---|---|---|---|---|---|---|
-| EUR | 44,531,473 | 48.51 | 1 | -48.51 | -1.39 | 0.5 | ecb:FM.D.U2.EUR.4F.KR.DFR.LEV | no |
-| GBP | 29,999,792 | 39.07 | 1 | -39.07 | 0.07 | 0.7 | bis:D.GB | no |
-| CAD | 36,339,391 | 25.29 | 1 | -25.29 | -1.43 | 0.7 | bis:D.CA | no |
-| JPY | 3,120,693,651 | 19.59 | 1 | -19.59 | -2.66 | 0.6 | bis:D.JP | no |
-| AUD | 19,930,076 | 13.2 | 1 | -13.2 | 0.92 | 0.9 | bis:D.AU | no |
-| CHF | 19,372,168 | 22.99 | 1 | -22.99 | -3.93 | 0.8 | bis:D.CH | no |
-| MXN | 501,120,424 | 26.16 | 0.62 | -16.24 | 2.4 | 3 | bis:D.MX | no |
-| BRL | 168,796,724 | 28.2 | 0.47 | -13.4 | 9.71 | 8 | bis:D.BR | no |
-| INR | 3,035,579,155 | 32.67 | 0 | 0 | 1.56 | 6 | bis:D.IN | no |
-| SGD | 18,755,058 | 14.52 | 1 | -14.52 | 0 | 1.5 | proxy:USD:D.US | yes |
+| EUR | 38,957,617 | 42.04 | 1 | -42.04 | -1.64 | 0.5 | ecb:FM.D.U2.EUR.4F.KR.DFR.LEV | no |
+| GBP | 25,943,514 | 33.51 | 1 | -33.51 | -0.18 | 0.7 | bis:D.GB | no |
+| CAD | 32,062,767 | 22.32 | 1 | -22.32 | -1.68 | 0.7 | bis:D.CA | no |
+| JPY | 2,560,376,227 | 15.87 | 1 | -15.87 | -2.91 | 0.6 | bis:D.JP | no |
+| AUD | 16,293,134 | 10.64 | 1 | -10.64 | 0.67 | 0.9 | bis:D.AU | no |
+| CHF | 15,681,713 | 18.2 | 1 | -18.2 | -4.18 | 0.8 | bis:D.CH | no |
+| MXN | 400,303,948 | 20.18 | 0.11 | -2.28 | 2.14 | 3 | bis:D.MX | no |
+| BRL | 138,351,249 | 24.15 | 0.41 | -9.82 | 9.46 | 8 | bis:D.BR | no |
+| INR | 2,524,452,371 | 27.34 | 0 | 0 | 1.81 | 6 | manual:INR | no |
+| SGD | 15,518,841 | 11.97 | 1 | -11.97 | 0 | 1.5 | proxy:USD:D.US | yes |
 
 ## Reference policies at today's exposures
 
 | policy | residual ES (USD m) | expected cost (USD m / yr, + = cost) |
 |---|---|---|
-| unhedged | 14.38 | 0 |
-| legacy 50% | 7.9 | 1.06 |
-| full hedge | 0 | 2.34 |
-| optimizer | 4 | -0.27 |
+| unhedged | 10.86 | 0 |
+| legacy 50% | 4.2 | 1.02 |
+| full hedge | 0 | 1.58 |
+| optimizer | 4 | -1.06 |
 
 ## Frontier (every other point)
 
 | ES budget (USD m) | residual ES (USD m) | expected cost (USD m / yr, + = cost) | mean hedge ratio |
 |---|---|---|---|
-| 0 | 0 | 2.34 | 1 |
-| 0.99 | 0.99 | 1.65 | 0.94 |
-| 1.98 | 1.98 | 0.96 | 0.88 |
-| 2.97 | 2.97 | 0.3 | 0.85 |
-| 3.97 | 3.97 | -0.27 | 0.82 |
-| 4.96 | 4.96 | -0.8 | 0.8 |
-| 5.95 | 5.95 | -1.32 | 0.77 |
-| 6.94 | 6.94 | -1.83 | 0.74 |
-| 7.93 | 7.93 | -2.21 | 0.66 |
-| 8.92 | 8.92 | -2.33 | 0.47 |
-| 9.91 | 9.91 | -2.37 | 0.4 |
-| 10.91 | 9.91 | -2.37 | 0.4 |
-| 11.9 | 9.91 | -2.37 | 0.4 |
-| 12.89 | 9.91 | -2.37 | 0.4 |
-| 13.88 | 9.91 | -2.37 | 0.4 |
+| 0 | 0 | 1.58 | 1 |
+| 0.75 | 0.75 | 1.01 | 0.94 |
+| 1.5 | 1.5 | 0.44 | 0.88 |
+| 2.25 | 2.25 | -0.11 | 0.83 |
+| 3 | 3 | -0.55 | 0.81 |
+| 3.75 | 3.75 | -0.96 | 0.78 |
+| 4.49 | 4.49 | -1.34 | 0.76 |
+| 5.24 | 5.24 | -1.72 | 0.73 |
+| 5.99 | 5.99 | -2.1 | 0.71 |
+| 6.74 | 6.74 | -2.25 | 0.5 |
+| 7.49 | 6.74 | -2.25 | 0.5 |
+| 8.24 | 6.74 | -2.25 | 0.5 |
+| 8.99 | 6.74 | -2.25 | 0.5 |
+| 9.74 | 6.74 | -2.25 | 0.5 |
+| 10.49 | 6.74 | -2.25 | 0.5 |
 
 ## Figure
 
