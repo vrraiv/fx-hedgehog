@@ -1,16 +1,18 @@
 # Alerts
 
-Generated 2026-12-01 00:18 UTC
+Generated 2026-12-16 20:24 UTC
 
-0 FAIL, 2 WARN
+0 FAIL, 3 WARN
 
 ### staleness - **WARN**
 
-1 series stale or lagging
+3 series stale or lagging
 
-| series | last_date | retrieved | lag_days | limit_days | level |
-|---|---|---|---|---|---|
-| bis:D.IN | 2026-10-19 | 2026-12-01 | 43 | 45 | WARN |
+| series | last_date | retrieved | lag_days | limit_days | level | note |
+|---|---|---|---|---|---|---|
+| bis:D.IN | 2026-10-19 | 2026-12-16 | 58 | 45 | WARN | covered by manual 6% from 2026-12-04, verified 2026-12-14 |
+| statcan:v1446859481 | 2026-09-01 | 2026-12-16 | 106 | 130 | WARN |  |
+| statcan:v1446859483 | 2026-09-01 | 2026-12-16 | 106 | 130 | WARN |  |
 
 ### return_outliers - **WARN**
 
@@ -43,3 +45,11 @@ Generated 2026-12-01 00:18 UTC
 | 2010-01-06 | CAD | 0.37 | 6.3 | fred | 1 of 2 | 1 |
 | 2010-01-11 | EUR | 1.24 | 6.3 | fred | 2 of 2 | 3 |
 | 2021-06-17 | CHF | -2.06 | -6.3 | fred | 2 of 2 | 1 |
+
+### manual_rates - **WARN**
+
+1 manual policy-rate entries, 1 in use
+
+| ccy | effective_date | rate_pct | verified_on | primary_series | primary_last_date | primary_pct | finding |
+|---|---|---|---|---|---|---|---|
+| INR | 2026-12-04 | 6 | 2026-12-14 | bis:D.IN | 2026-10-19 |  | WARN: in use; the primary has not reached the effective date |
